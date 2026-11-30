@@ -449,10 +449,10 @@ def main() -> int:
     report = report_g + report_a
     dropped = dropped_g + dropped_a
 
-    # 从成人上游提取域名，用于把成人后端挡在老人版/自用版之外
+    # 从成人上游（原始，未经健康检查）提取域名，用于把成人后端挡在老人版/自用版之外
     shared = set(d.lower() for d in (common.get("shared_adult_domains") or []))
     adult_domains = set()
-    for s in sites_a:
+    for s in raw_a["sites"]:
         api = s.get("api") or ""
         if api.startswith(("http://", "https://")):
             host = urlparse(api).netloc.lower()
