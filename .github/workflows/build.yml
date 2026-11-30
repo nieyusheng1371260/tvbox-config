@@ -1,0 +1,54 @@
+name: build-tvbox-config
+
+on:
+  schedule:
+    # 每天北京时间 03:17 自动重建（UTC 19:17）
+    - cron: "17 19 * * *"
+  workflow_dispatch:            # 支持手动触发
+  push:
+    branches: [main]
+    paths:
+      - "upstreams.txt"
+      - "local_sources.json"
+      - "filter.json"
+      - "build.py"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 构建配置
+        run: python build.py
+
+      - name: 检查产物
+        run: |
+          test -s dist/config.json
+          test -s dist/config.lite.json
+          cat dist/summary.md
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+      - id: deployment
+        uses: actions/deploy-pages@v4
