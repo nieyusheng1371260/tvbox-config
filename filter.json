@@ -3,7 +3,7 @@
     "api_require_regex": "^https?://",
     "api_block_prefixes": ["csp_"],
     "api_block_keywords": ["raw.githubusercontent.com", ".jar", ".js"],
-    "shared_adult_domains": ["hhzyapi.com"],
+    "shared_adult_domains": [],
     "adult_domain_keywords": ["av", "成人", "美少女", "香奶儿", "黑料", "jkun", "老色逼", "色逼", "越南", "狐妖", "白嫖", "麻豆", "无码", "番号", "三级", "伦理", "女优"],
     "health_check": {
       "enabled": true,
