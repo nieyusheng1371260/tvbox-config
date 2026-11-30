@@ -96,6 +96,7 @@ python build.py
     "api_block_prefixes": ["csp_"],
     "api_block_keywords": ["raw.githubusercontent.com", ".jar", ".js"],
     "shared_adult_domains": ["hhzyapi.com"],
+    "adult_domain_keywords": ["av", "成人", "美少女", "香奶儿", "黑料", "jkun", "老色逼", "色逼", "越南", "狐妖", "白嫖", "麻豆", "无码", "番号", "三级", "伦理", "女优"],
     "health_check": {
       "enabled": true,
       "timeout": 10,
@@ -129,6 +130,8 @@ python build.py
 - **通用过滤**（`common`）：只留 http/https 直连采集源，丢弃 `csp_`/GitHub raw 的 jar/js 源。
 - **shared_adult_domains**：成人上游里、但同时提供正常源的域名（如 `hhzyapi.com` 火狐），
   这些域名**不封**，避免误伤老人版；其余成人域名会自动从 lite/self 里封掉。
+- **adult_domain_keywords**：除了成人上游，通用池里名字命中这些词的源也被认为是成人，
+  它们的域名同样会被从 lite/self 里封掉（如 `成人24/26`、`jkun`、`老色逼` 等）。
 - **block_keywords**：名称含这些词的源直接丢弃（如 游戏 / 网盘 / 成人）。
 - **only_keywords**：只保留名称含这些词的源（成人版用它做白名单）。
 - **site_limit**：该版本最多保留多少个站；`lite` 设 12，其余设 0（不限）。
