@@ -1,0 +1,4 @@
+# 成人专用上游：只进 config.adult.json，不影响老人版 / 自用版
+# 每行一个，# 开头为注释。
+https://raw.githubusercontent.com/fangkuia/XPTV/main/CMS/AV.json
+https://raw.githubusercontent.com/zyscdx/tvbox/main/10.txt
