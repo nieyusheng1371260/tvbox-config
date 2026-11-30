@@ -510,6 +510,13 @@ def main() -> int:
     if "self" in results:
         write_json(DIST / "config.json", make_config(results["self"], raw))
 
+    # 首页源文件一并发布，供 App 加载（home.js 会被设为“点播首页”）
+    for fname in ("home.js", "home.json"):
+        src = ROOT / fname
+        if src.exists():
+            (DIST / fname).write_text(src.read_text(encoding="utf-8"), encoding="utf-8")
+            log(f"[done] 发布 {fname}")
+
     lines = [
         "# 构建结果",
         "",
