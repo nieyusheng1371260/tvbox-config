@@ -322,27 +322,33 @@ def collect(upstreams):
 
 
 def apply_common(sites, common):
-    """通用过滤：只留 http/https 直连源，丢掉 csp_/jar/js。"""
+    """通用过滤：只留 http/https 直连源，丢掉 csp_/jar/js。api_allow_keywords 里的除外。"""
+    allow = [k.lower() for k in (common.get("api_allow_keywords") or []) if k]
+
+    def is_allow(s):
+        api = (s.get("api") or "").lower()
+        return any(k in api for k in allow)
+
     api_require = common.get("api_require_regex")
     if api_require:
         rx = re.compile(api_require)
         before = len(sites)
         sites = [s for s in sites
-                 if isinstance(s.get("api"), str) and rx.search(s["api"])]
+                 if is_allow(s) or (isinstance(s.get("api"), str) and rx.search(s["api"]))]
         log(f"[common] 仅保留直连 API，过滤 {before - len(sites)}")
 
     api_block = [p for p in (common.get("api_block_prefixes") or []) if p]
     if api_block:
         before = len(sites)
         sites = [s for s in sites
-                 if not any((s.get("api") or "").startswith(p) for p in api_block)]
+                 if is_allow(s) or not any((s.get("api") or "").startswith(p) for p in api_block)]
         log(f"[common] 按 api 前缀过滤 {before - len(sites)}")
 
     api_kw = [k.lower() for k in (common.get("api_block_keywords") or []) if k]
     if api_kw:
         before = len(sites)
         sites = [s for s in sites
-                 if not any(k in (s.get("api") or "").lower() for k in api_kw)]
+                 if is_allow(s) or not any(k in (s.get("api") or "").lower() for k in api_kw)]
         log(f"[common] 按 api 关键词过滤 {before - len(sites)}")
     return sites
 
