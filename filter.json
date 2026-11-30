@@ -10,5 +10,12 @@
   "api_require_regex": "^https?://",
   "api_block_prefixes": ["csp_"],
   "api_block_keywords": ["raw.githubusercontent.com", ".jar", ".js"],
-  "lite_max_sites": 12
+  "lite_max_sites": 12,
+  "health_check": {
+    "enabled": true,
+    "timeout": 10,
+    "concurrency": 24,
+    "retries": 1,
+    "whitelist": []
+  }
 }
