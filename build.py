@@ -442,6 +442,12 @@ def main() -> int:
 
     common, profiles = load_config()
 
+    allow_kw = [k.lower() for k in (common.get("api_allow_keywords") or []) if k]
+
+    def is_allow(s):
+        api = (s.get("api") or "").lower()
+        return any(k in api for k in allow_kw)
+
     # 通用上游 -> 老人版 / 自用版
     raw_g, report_g = collect(general) if general else (empty_raw(), [])
     sites_g = apply_common(raw_g["sites"], common)
@@ -451,6 +457,8 @@ def main() -> int:
     raw_a, report_a = collect(adult) if adult else (empty_raw(), [])
     sites_a = apply_common(raw_a["sites"], common)
     sites_a, dropped_a = health_check(sites_a, common)
+    # 允许清单里的源（如首页源）不进成人池
+    sites_a = [s for s in sites_a if not is_allow(s)]
 
     raw = merge_raw(raw_g, raw_a)
     report = report_g + report_a
@@ -462,6 +470,8 @@ def main() -> int:
     domain_kw = [k.lower() for k in (common.get("adult_domain_keywords") or []) if k]
 
     def _add_domain(s):
+        if is_allow(s):
+            return
         api = s.get("api") or ""
         if api.startswith(("http://", "https://")):
             host = urlparse(api).netloc.lower()
