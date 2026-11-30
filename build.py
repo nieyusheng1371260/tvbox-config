@@ -17,6 +17,7 @@ import json
 import re
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urljoin
@@ -50,6 +51,71 @@ def fetch(url: str) -> bytes:
             last_exc = exc
             time.sleep(1.0 * attempt)
     raise last_exc
+
+
+def probe_site(site, timeout, retries):
+    """探测单个源是否可用。返回 (是否存活, 原因)。"""
+    api = site.get("api")
+    if not isinstance(api, str) or not api.startswith(("http://", "https://")):
+        return True, "非 http，跳过"
+    last = ""
+    for _ in range(retries + 1):
+        try:
+            req = Request(api, headers={
+                "User-Agent": UA, "Accept": "*/*", "Connection": "close"})
+            with urlopen(req, timeout=timeout) as resp:
+                status = resp.getcode()
+                if status < 400:
+                    return True, f"HTTP {status}"
+                last = f"HTTP {status}"
+                if status in (403, 429):
+                    return True, f"HTTP {status}（反爬，保留）"
+        except HTTPError as exc:
+            last = f"HTTP {exc.code}"
+            if exc.code in (403, 429):
+                return True, f"HTTP {exc.code}（反爬，保留）"
+        except Exception as exc:  # noqa: BLE001
+            last = str(exc)
+        time.sleep(0.5)
+    return False, last
+
+
+def health_check(sites, cfg):
+    """并发探测所有源，剔除失效的；返回 (存活站点, 被剔除列表)。"""
+    hc = cfg.get("health_check") or {}
+    if not hc.get("enabled", False):
+        return sites, []
+    timeout = int(hc.get("timeout") or 10)
+    concurrency = int(hc.get("concurrency") or 24)
+    retries = int(hc.get("retries") or 1)
+    whitelist = [str(w).lower() for w in (hc.get("whitelist") or []) if w]
+
+    def whitelisted(s):
+        text = ((s.get("key") or "") + " " + (s.get("name") or "")).lower()
+        return any(w in text for w in whitelist)
+
+    targets = [s for s in sites if not whitelisted(s)]
+    log(f"[health] 探测 {len(targets)} 个源（并发 {concurrency}，超时 {timeout}s）")
+    kept, dropped = [], []
+    with ThreadPoolExecutor(max_workers=concurrency) as ex:
+        futs = {ex.submit(probe_site, s, timeout, retries): s for s in targets}
+        for fut in as_completed(futs):
+            s = futs[fut]
+            try:
+                ok, reason = fut.result()
+            except Exception as exc:  # noqa: BLE001
+                ok, reason = False, str(exc)
+            if ok:
+                kept.append(s)
+            else:
+                dropped.append((s, reason))
+
+    alive = {site_key(s) for s in kept}
+    result = [s for s in sites if whitelisted(s) or site_key(s) in alive]
+    log(f"[health] 存活 {len(kept)}，剔除 {len(dropped)}")
+    for s, reason in dropped:
+        log(f"[health] 剔除 {s.get('name')} -> {reason}")
+    return result, dropped
 
 
 def load_upstreams() -> list:
@@ -87,6 +153,14 @@ def load_filter() -> dict:
         "api_block_keywords": ["raw.githubusercontent.com", ".jar", ".js"],
         # 精简版（老人用）的站点数
         "lite_max_sites": 12,
+        # 源健康检查：构建时并发探测，剔除失效源
+        "health_check": {
+            "enabled": True,
+            "timeout": 10,
+            "concurrency": 24,
+            "retries": 1,
+            "whitelist": [],
+        },
     }
     defaults.update(load_json_file(FILTER_FILE, {}) or {})
     return defaults
@@ -249,6 +323,9 @@ def merge(upstreams, cfg):
         sites = sites[:max_sites]
         log(f"[filter] 仅保留前 {max_sites} 个站点")
 
+    # 健康检查：剔除失效源（在选精简版之前，保证精简版也是干净的）
+    sites, dropped = health_check(sites, cfg)
+
     lite_max = int(cfg.get("lite_max_sites") or 10)
     lite_kw = [k.lower() for k in cfg.get("lite_keywords") or []]
     if lite_kw:
@@ -271,7 +348,7 @@ def merge(upstreams, cfg):
     }
     lite = dict(config)
     lite["sites"] = lite_sites
-    return config, lite, report
+    return config, lite, report, dropped
 
 
 def write_json(path: Path, obj) -> None:
@@ -285,7 +362,7 @@ def main() -> int:
         log("[warn] upstreams.txt 没有可用地址，将生成空配置。请先添加上游源（见 README）。")
 
     cfg = load_filter()
-    config, lite, report = merge(upstreams, cfg)
+    config, lite, report, dropped = merge(upstreams, cfg)
 
     DIST.mkdir(parents=True, exist_ok=True)
     write_json(DIST / "config.json", config)
@@ -297,7 +374,7 @@ def main() -> int:
         f"- 上游数量：{len(upstreams)}",
         f"- 站点总数：{len(config['sites'])}",
         f"- 精简站点：{len(lite['sites'])}",
-        f"- 直播源组：{len(config['lives'])}",
+        f"- 健康检查剔除：{len(dropped)}",
         f"- 解析规则：{len(config['parses'])}",
         "",
         "## 上游明细",
@@ -311,6 +388,10 @@ def main() -> int:
     lines += ["", "## 站点列表", ""]
     for s in config["sites"]:
         lines.append(f"- {s.get('name')}（{s.get('key')}）")
+    if dropped:
+        lines += ["", "## 健康检查剔除", ""]
+        for s, reason in dropped:
+            lines.append(f"- {s.get('name')} -> {reason}")
 
     (DIST / "summary.md").write_text("\n".join(lines), encoding="utf-8")
 
