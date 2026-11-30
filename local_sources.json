@@ -1,1 +1,12 @@
-[]
+[
+  {
+    "key": "home_classic",
+    "name": "经典老剧",
+    "type": 3,
+    "api": "https://zxlik.github.io/tvbox-config/home.js",
+    "searchable": 1,
+    "quickSearch": 0,
+    "filterable": 0,
+    "changeable": 0
+  }
+]
