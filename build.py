@@ -1,0 +1,282 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""TVBox / FongMiTV 配置聚合构建脚本（零依赖，仅需 Python 3.8+）。
+
+流程：
+  读取 upstreams.txt 里的上游配置地址
+    -> 逐个抓取、校验、把相对地址解析成绝对地址
+    -> 去重、黑名单过滤、排序
+    -> 生成 dist/config.json（全量）和 dist/config.lite.json（精简版，给老人用）
+    -> 生成 dist/summary.md 构建报告
+
+可放在 GitHub Actions 里定时运行，产物直接发布到 GitHub Pages。
+"""
+from __future__ import annotations
+
+import json
+import re
+import sys
+import time
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.parse import urljoin
+from urllib.request import Request, urlopen
+
+ROOT = Path(__file__).resolve().parent
+DIST = ROOT / "dist"
+UPSTREAMS_FILE = ROOT / "upstreams.txt"
+LOCAL_SOURCES_FILE = ROOT / "local_sources.json"
+FILTER_FILE = ROOT / "filter.json"
+
+UA = ("Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 "
+      "(KHTML, like Gecko) TVBox/1.0")
+TIMEOUT = 15
+RETRIES = 2
+
+
+def log(msg: str) -> None:
+    print(msg, flush=True)
+
+
+def fetch(url: str) -> bytes:
+    """带重试的 GET，返回原始字节。"""
+    last_exc = None
+    for attempt in range(1, RETRIES + 1):
+        try:
+            req = Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
+            with urlopen(req, timeout=TIMEOUT) as resp:
+                return resp.read()
+        except (HTTPError, URLError, TimeoutError, OSError) as exc:
+            last_exc = exc
+            time.sleep(1.0 * attempt)
+    raise last_exc
+
+
+def load_upstreams() -> list:
+    if not UPSTREAMS_FILE.exists():
+        return []
+    urls = []
+    for raw in UPSTREAMS_FILE.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if line and not line.startswith("#"):
+            urls.append(line)
+    return urls
+
+
+def load_json_file(path: Path, default):
+    if not path.exists():
+        return default
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except Exception as exc:  # noqa: BLE001
+        log(f"[warn] {path.name} 解析失败: {exc}")
+        return default
+
+
+def load_filter() -> dict:
+    defaults = {
+        "block_keywords": [],
+        "prefer_keywords": [],
+        "lite_keywords": [],
+        "max_sites": 0,
+    }
+    defaults.update(load_json_file(FILTER_FILE, {}) or {})
+    return defaults
+
+
+def resolve_url(base_url: str, value):
+    """把配置里的相对地址（api/jar）解析成绝对地址，避免换托管后失效。"""
+    if not isinstance(value, str) or not value:
+        return value
+    if value.startswith("data:"):
+        return value
+    if re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*://", value):
+        return value
+    return urljoin(base_url, value)
+
+
+def normalize_site(site: dict, base_url: str) -> dict:
+    out = dict(site)
+    for field in ("api", "jar"):
+        if field in out:
+            out[field] = resolve_url(base_url, out[field])
+    return out
+
+
+def site_key(site: dict) -> str:
+    return (site.get("key") or site.get("name") or "").strip()
+
+
+def merge(upstreams, cfg):
+    sites = []
+    seen = set()
+    lives = {}
+    parses = []
+    parse_keys = set()
+    rules = []
+    rule_keys = set()
+    flags = {}
+    report = []
+
+    def add_site(site):
+        key = site_key(site)
+        if not key or key in seen:
+            return
+        seen.add(key)
+        sites.append(site)
+
+    for url in upstreams:
+        try:
+            data = json.loads(fetch(url).decode("utf-8", "ignore"))
+        except Exception as exc:  # noqa: BLE001
+            report.append({"url": url, "ok": False, "error": str(exc)})
+            log(f"[skip] 抓取失败: {url} -> {exc}")
+            continue
+
+        if not isinstance(data, dict):
+            report.append({"url": url, "ok": False, "error": "返回不是 JSON 对象"})
+            log(f"[skip] 非 JSON 对象: {url}")
+            continue
+
+        before = len(sites)
+        for site in data.get("sites") or []:
+            if isinstance(site, dict):
+                add_site(normalize_site(site, url))
+
+        for live in data.get("lives") or []:
+            if not isinstance(live, dict):
+                continue
+            k = live.get("name") or json.dumps(live, sort_keys=True, ensure_ascii=False)
+            lives.setdefault(k, live)
+
+        for parse in data.get("parses") or []:
+            if not isinstance(parse, dict):
+                continue
+            k = (parse.get("name") or "") + "|" + (parse.get("url") or parse.get("api") or "")
+            if k in parse_keys:
+                continue
+            parse_keys.add(k)
+            parses.append(parse)
+
+        for rule in data.get("rules") or []:
+            if not isinstance(rule, dict):
+                continue
+            k = (rule.get("host") or "") + "|" + (rule.get("url") or "")
+            if k in rule_keys:
+                continue
+            rule_keys.add(k)
+            rules.append(rule)
+
+        for k, v in (data.get("flags") or {}).items():
+            flags.setdefault(k, v)
+
+        added = len(sites) - before
+        report.append({"url": url, "ok": True, "added": added})
+        log(f"[ok] {url} 新增 {added} 个站点")
+
+    # 本地源优先级最高，放在最前面
+    for site in load_json_file(LOCAL_SOURCES_FILE, []) or []:
+        if isinstance(site, dict):
+            key = site_key(site)
+            if key and key not in seen:
+                seen.add(key)
+                sites.insert(0, site)
+
+    # 黑名单过滤
+    block = [k.lower() for k in cfg.get("block_keywords") or []]
+    if block:
+        before = len(sites)
+        sites = [
+            s for s in sites
+            if not any(
+                k in (s.get("name") or "").lower() or k in (s.get("key") or "").lower()
+                for k in block
+            )
+        ]
+        log(f"[filter] 黑名单过滤 {before - len(sites)} 个站点")
+
+    # 排序：优先关键词靠前，其余按名称
+    prefer = [k.lower() for k in cfg.get("prefer_keywords") or []]
+
+    def sort_key(s):
+        text = ((s.get("name") or "") + (s.get("key") or "")).lower()
+        hit = 0 if any(k in text for k in prefer) else 1
+        return (hit, (s.get("name") or "").lower())
+
+    sites.sort(key=sort_key)
+
+    max_sites = int(cfg.get("max_sites") or 0)
+    if max_sites and len(sites) > max_sites:
+        sites = sites[:max_sites]
+        log(f"[filter] 仅保留前 {max_sites} 个站点")
+
+    lite_kw = [k.lower() for k in cfg.get("lite_keywords") or []]
+    if lite_kw:
+        lite_sites = [
+            s for s in sites
+            if any(k in ((s.get("name") or "") + (s.get("key") or "")).lower()
+                   for k in lite_kw)
+        ]
+    else:
+        lite_sites = sites[:10]
+
+    config = {
+        "sites": sites,
+        "lives": list(lives.values()),
+        "parses": parses,
+        "rules": rules,
+        "flags": flags,
+    }
+    lite = dict(config)
+    lite["sites"] = lite_sites
+    return config, lite, report
+
+
+def write_json(path: Path, obj) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(obj, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def main() -> int:
+    upstreams = load_upstreams()
+    if not upstreams:
+        log("[warn] upstreams.txt 没有可用地址，将生成空配置。请先添加上游源（见 README）。")
+
+    cfg = load_filter()
+    config, lite, report = merge(upstreams, cfg)
+
+    DIST.mkdir(parents=True, exist_ok=True)
+    write_json(DIST / "config.json", config)
+    write_json(DIST / "config.lite.json", lite)
+
+    lines = [
+        "# 构建结果",
+        "",
+        f"- 上游数量：{len(upstreams)}",
+        f"- 站点总数：{len(config['sites'])}",
+        f"- 精简站点：{len(lite['sites'])}",
+        f"- 直播源组：{len(config['lives'])}",
+        f"- 解析规则：{len(config['parses'])}",
+        "",
+        "## 上游明细",
+        "",
+    ]
+    for item in report:
+        if item["ok"]:
+            lines.append(f"- ✅ {item['url']}（新增 {item['added']}）")
+        else:
+            lines.append(f"- ❌ {item['url']}（{item['error']}）")
+    lines += ["", "## 站点列表", ""]
+    for s in config["sites"]:
+        lines.append(f"- {s.get('name')}（{s.get('key')}）")
+
+    (DIST / "summary.md").write_text("\n".join(lines), encoding="utf-8")
+
+    log(f"[done] config.json={len(config['sites'])} 站点, "
+        f"config.lite.json={len(lite['sites'])} 站点")
+    log("[url] 老人端填：https://<用户名>.github.io/<仓库名>/config.lite.json")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
