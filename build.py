@@ -15,12 +15,13 @@ from __future__ import annotations
 
 import json
 import re
+import ssl
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.parse import urljoin
+from urllib.parse import quote, urljoin, urlsplit, urlunsplit
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parent
@@ -33,6 +34,27 @@ UA = ("Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 "
       "(KHTML, like Gecko) TVBox/1.0")
 TIMEOUT = 15
 RETRIES = 2
+
+# 探测时不校验证书（模拟 App 的宽容策略，避免误杀自签/过期证书的源）
+_PROBE_SSL = ssl.create_default_context()
+_PROBE_SSL.check_hostname = False
+_PROBE_SSL.verify_mode = ssl.CERT_NONE
+
+
+def normalize_probe_url(url):
+    """把 URL 里的中文/非 ASCII 字符做百分号编码，中文域名做 IDNA。"""
+    parts = urlsplit(url)
+    netloc = parts.netloc
+    try:
+        netloc.encode("ascii")
+    except UnicodeEncodeError:
+        try:
+            netloc = netloc.encode("idna").decode("ascii")
+        except Exception:  # noqa: BLE001
+            pass
+    path = quote(parts.path, safe="/%:@!$&'()*+,;=~[]")
+    query = quote(parts.query, safe="=&%:@!$&'()*+,;=~[]/?")
+    return urlunsplit((parts.scheme, netloc, path, query, ""))
 
 
 def log(msg: str) -> None:
@@ -58,12 +80,13 @@ def probe_site(site, timeout, retries):
     api = site.get("api")
     if not isinstance(api, str) or not api.startswith(("http://", "https://")):
         return True, "非 http，跳过"
+    url = normalize_probe_url(api)
     last = ""
     for _ in range(retries + 1):
         try:
-            req = Request(api, headers={
+            req = Request(url, headers={
                 "User-Agent": UA, "Accept": "*/*", "Connection": "close"})
-            with urlopen(req, timeout=timeout) as resp:
+            with urlopen(req, timeout=timeout, context=_PROBE_SSL) as resp:
                 status = resp.getcode()
                 if status < 400:
                     return True, f"HTTP {status}"
