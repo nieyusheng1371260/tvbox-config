@@ -1,0 +1,30 @@
+{
+  "comment": "首页老剧列表：改这里就能换一批。name=剧名，hint=版本提示（用来挑对版本，可留空），vod_id=可选（填了就直接用，最准）。cms=采集站接口，按顺序回退。",
+  "cms": [
+    "https://360zy.com/api.php/provide/vod/",
+    "https://suoniapi.com/api.php/provide/vod/",
+    "https://cj.ffzyapi.com/api.php/provide/vod/"
+  ],
+  "list": [
+    {"name": "三国演义", "hint": "全84集"},
+    {"name": "水浒传", "hint": "1998"},
+    {"name": "西游记", "hint": "86"},
+    {"name": "红楼梦", "hint": "87"},
+    {"name": "亮剑"},
+    {"name": "父母爱情"},
+    {"name": "大宅门"},
+    {"name": "闯关东"},
+    {"name": "康熙王朝"},
+    {"name": "雍正王朝"},
+    {"name": "铁齿铜牙纪晓岚"},
+    {"name": "神医喜来乐"},
+    {"name": "激情燃烧的岁月"},
+    {"name": "金婚"},
+    {"name": "乡村爱情"},
+    {"name": "武林外传"},
+    {"name": "炊事班的故事"},
+    {"name": "地下交通站"},
+    {"name": "家有儿女"},
+    {"name": "宰相刘罗锅"}
+  ]
+}
