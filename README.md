@@ -21,17 +21,19 @@
 
 ## 二、添加上游源
 
-编辑 `upstreams.txt`，每行一个配置地址，`#` 开头是注释：
+`upstreams.txt` 已预填 3 个「每日自动更新」的聚合仓库，可直接用：
 
 ```
-# 示例（请替换成你信任的地址）
-# https://example.com/tvbox/config.json
+https://raw.githubusercontent.com/qiuzhu682003/tvbox/main/tvbox.json
+https://raw.githubusercontent.com/Inliang/tvbox/main/zijian.json
+https://raw.githubusercontent.com/jovian-zhibai/tvbox-sync-config/main/output/单仓聚合.json
 ```
 
 - 建议放 **2~5 个**。
 - 公开配置可在 GitHub 搜 `tvbox 配置` / `catvod json` / `tvbox 接口`。
 - 优先选托管在 GitHub（`raw.githubusercontent.com`）的，比个人域名稳定。
 - 也可以把常用源直接写进 `local_sources.json`，聚合时**优先级最高、排最前**。
+- 注意：上游地址只要能从 GitHub Actions 访问即可（构建在云端跑），不要求老人盒子能直连。
 
 ---
 
@@ -66,10 +68,12 @@ python build.py
 
 ```json
 {
-  "block_keywords": [],   // 名称含这些词的源直接丢弃，如 "广告"、"博彩"
-  "prefer_keywords": [],  // 名称含这些词的源排前面
-  "lite_keywords": [],    // 名称含这些词的源进精简版；留空则取前 10 个
-  "max_sites": 0          // 0 = 不限
+  "block_keywords": [],      // 名称含这些词的源直接丢弃，如 "游戏"、"豆瓣"
+  "prefer_keywords": [],     // 名称含这些词的源排前面
+  "lite_keywords": [],       // 名称含这些词的源进精简版；留空则取前 10 个
+  "max_sites": 0,            // 0 = 不限
+  "api_require_regex": "^https?://",  // 只保留匹配的 api（默认只留 http/https 直连）
+  "api_block_prefixes": ["csp_"]      // 丢弃 api 以这些前缀开头的源（需额外 jar，老人用不稳）
 }
 ```
 
