@@ -1,8 +1,14 @@
 {
-  "block_keywords": ["游戏", "音乐", "网盘", "云盘", "配置", "豆瓣", "预告", "扫码"],
+  "block_keywords": [
+    "游戏", "音乐", "网盘", "云盘", "配置", "豆瓣", "预告", "扫码",
+    "白嫖", "美少女", "香奶儿", "黄av", "黑料", "成人", "老色逼", "色逼",
+    "jkun", "越南", "狐妖"
+  ],
   "prefer_keywords": [],
   "lite_keywords": [],
   "max_sites": 0,
   "api_require_regex": "^https?://",
-  "api_block_prefixes": ["csp_"]
+  "api_block_prefixes": ["csp_"],
+  "api_block_keywords": ["raw.githubusercontent.com", ".jar", ".js"],
+  "lite_max_sites": 12
 }
