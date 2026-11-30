@@ -24,6 +24,7 @@ import ssl
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urljoin, urlparse, urlsplit, urlunsplit
@@ -506,6 +507,7 @@ def main() -> int:
     lines = [
         "# 构建结果",
         "",
+        f"- 构建时间（北京）：{datetime.now(timezone(timedelta(hours=8))).strftime('%Y-%m-%d %H:%M:%S')}",
         f"- 通用上游数量：{len(general)}",
         f"- 成人上游数量：{len(adult)}",
         f"- 通用池过滤后站点：{len(sites_g)}",
