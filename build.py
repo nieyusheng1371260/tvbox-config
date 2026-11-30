@@ -449,15 +449,25 @@ def main() -> int:
     report = report_g + report_a
     dropped = dropped_g + dropped_a
 
-    # 从成人上游（原始，未经健康检查）提取域名，用于把成人后端挡在老人版/自用版之外
+    # 提取成人域名：成人上游的全部 + 通用池里命中成人关键词的源
+    # 用于把成人后端挡在老人版/自用版之外
     shared = set(d.lower() for d in (common.get("shared_adult_domains") or []))
-    adult_domains = set()
-    for s in raw_a["sites"]:
+    domain_kw = [k.lower() for k in (common.get("adult_domain_keywords") or []) if k]
+
+    def _add_domain(s):
         api = s.get("api") or ""
         if api.startswith(("http://", "https://")):
             host = urlparse(api).netloc.lower()
             if host:
                 adult_domains.add(host)
+
+    adult_domains = set()
+    for s in raw_a["sites"]:
+        _add_domain(s)
+    for s in raw_g["sites"]:
+        text = ((s.get("name") or "") + (s.get("key") or "")).lower()
+        if any(k in text for k in domain_kw):
+            _add_domain(s)
     block_domains = adult_domains - shared
     log(f"[common] 成人域名 {len(adult_domains)} 个，封禁 {len(block_domains)} 个（共用域保留 {len(shared)}）")
 
