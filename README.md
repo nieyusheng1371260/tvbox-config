@@ -62,20 +62,27 @@ python build.py
 4. 搜到《三国演义》《水浒传》，**加进收藏**。
 5. 桌面首屏只留 FongMiTV 一个大图标；老人路径：开机 → 点一下 → 点一下 → 播。
 
+> 本配置**只做点播，不含直播源**（老人不看直播，配置更小更快）。
+
 ---
 
 ## 五、过滤规则 `filter.json`
 
 ```json
 {
-  "block_keywords": [],      // 名称含这些词的源直接丢弃，如 "游戏"、"豆瓣"
+  "block_keywords": [],      // 名称含这些词的源直接丢弃（成人/游戏/网盘等）
   "prefer_keywords": [],     // 名称含这些词的源排前面
-  "lite_keywords": [],       // 名称含这些词的源进精简版；留空则取前 10 个
+  "lite_keywords": [],       // 名称含这些词的源进精简版；留空则取前 lite_max_sites 个
   "max_sites": 0,            // 0 = 不限
   "api_require_regex": "^https?://",  // 只保留匹配的 api（默认只留 http/https 直连）
-  "api_block_prefixes": ["csp_"]      // 丢弃 api 以这些前缀开头的源（需额外 jar，老人用不稳）
+  "api_block_prefixes": ["csp_"],     // 丢弃 api 以这些前缀开头的源
+  "api_block_keywords": ["raw.githubusercontent.com", ".jar", ".js"],
+  "lite_max_sites": 12       // 精简版保留的站点数
 }
 ```
+
+已内置的过滤：只留 http/https 直连采集源，丢弃 `csp_`/GitHub raw 的 jar/js 源，
+并按关键词剔除成人、游戏、网盘、豆瓣等非影视条目。
 
 ---
 
