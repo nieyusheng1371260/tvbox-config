@@ -104,6 +104,7 @@ python build.py
 ## 六、自动更新
 
 `.github/workflows/build.yml` 每天北京时间 **03:17** 自动重建并发布。
+每次重建都会：拉取上游 → 过滤 → **健康检查剔除失效源** → 发布。
 接口失效时，通常只需更新 `upstreams.txt`（换成可用地址），Actions 会替你重新构建。
 
 ---
@@ -121,6 +122,11 @@ python build.py
 ## 八、常见问题
 
 - **构建出来是空的**：`upstreams.txt` 没填地址，或上游全挂了。看 `dist/summary.md`。
+- **怎么看每天剔了哪些源**：打开 `https://<用户名>.github.io/<仓库名>/summary.md`，看「健康检查剔除」段落。
+- **误杀了还能用的源**：在 `filter.json` 的 `health_check.whitelist` 加上该源的名字关键词，保存后等自动重建（或去 Actions 手动触发）。
+- **某个源一定想保留**：同上，加白名单；命中的源不探测、必定保留。
+- **提示 `No address associated with hostname` / `Name or service not known`**：域名解析失败，基本是该源域名真的失效了，建议换上游。
+- **关闭健康检查**：把 `filter.json` 里 `health_check.enabled` 改为 `false`。
 - **老人说某部剧没有**：换/加一个上游源，重新构建。
 - **接口加载慢**：见第七节迁 OSS。
 - **FongMiTV 闪退/黑屏**：确认装的是 TV 版，不是手机版。
