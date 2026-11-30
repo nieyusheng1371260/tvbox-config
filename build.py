@@ -3,15 +3,15 @@
 """TVBox / FongMiTV 配置聚合构建脚本（零依赖，仅需 Python 3.8+）。
 
 流程：
-  读取 upstreams.txt 里的上游配置地址
+  读取 upstreams.txt（通用上游）和 upstreams-adult.txt（成人上游）
     -> 逐个抓取、校验、把相对地址解析成绝对地址
     -> 合并、去重
     -> 通用过滤（只留 http/https 直连源，丢掉 csp_/jar/js）
     -> 健康检查（并发探测，剔除失效源）
     -> 按 filter.json 里的 profiles 生成多份配置：
-         config.lite.json   老人版（少量稳定源）
-         config.self.json   自用版（电影/电视剧/动漫，不含成人）
-         config.adult.json  成人版（只保留成人源）
+         config.lite.json   老人版（只用通用上游，少量稳定源）
+         config.self.json   自用版（只用通用上游，电影/电视剧/动漫）
+         config.adult.json  成人版（成人上游全部 + 通用上游里命中关键词的）
     -> 生成 dist/summary.md 构建报告
 
 可放在 GitHub Actions 里定时运行，产物直接发布到 GitHub Pages。
@@ -26,12 +26,13 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote, urljoin, urlsplit, urlunsplit
+from urllib.parse import quote, urljoin, urlparse, urlsplit, urlunsplit
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parent
 DIST = ROOT / "dist"
 UPSTREAMS_FILE = ROOT / "upstreams.txt"
+UPSTREAMS_ADULT_FILE = ROOT / "upstreams-adult.txt"
 LOCAL_SOURCES_FILE = ROOT / "local_sources.json"
 FILTER_FILE = ROOT / "filter.json"
 
@@ -153,11 +154,12 @@ def health_check(sites, common):
     return result, dropped
 
 
-def load_upstreams() -> list:
-    if not UPSTREAMS_FILE.exists():
+def load_upstreams(path: Path = None) -> list:
+    path = path or UPSTREAMS_FILE
+    if not path.exists():
         return []
     urls = []
-    for raw in UPSTREAMS_FILE.read_text(encoding="utf-8").splitlines():
+    for raw in path.read_text(encoding="utf-8").splitlines():
         line = raw.strip()
         if line and not line.startswith("#"):
             urls.append(line)
@@ -208,8 +210,12 @@ def site_key(site: dict) -> str:
     return (site.get("key") or site.get("name") or "").strip()
 
 
+def empty_raw():
+    return {"sites": [], "parses": [], "rules": [], "flags": {}, "doh": {}, "ads": []}
+
+
 def collect(upstreams):
-    """拉取并合并所有上游，返回未做 profile 过滤的原始数据。"""
+    """拉取并合并上游，返回未做 profile 过滤的原始数据。"""
     sites = []
     seen = set()
     parses = []
@@ -236,17 +242,32 @@ def collect(upstreams):
             log(f"[skip] 抓取失败: {url} -> {exc}")
             continue
 
-        if not isinstance(data, dict):
-            report.append({"url": url, "ok": False, "error": "返回不是 JSON 对象"})
-            log(f"[skip] 非 JSON 对象: {url}")
+        if isinstance(data, list):
+            # 兼容裸数组格式的源清单（如 [{"name":..,"api":..}, ...]）
+            raw_sites = data
+            raw_parses = []
+            raw_rules = []
+            raw_flags = None
+            raw_doh = None
+            raw_ads = None
+        elif isinstance(data, dict):
+            raw_sites = data.get("sites") or []
+            raw_parses = data.get("parses") or []
+            raw_rules = data.get("rules") or []
+            raw_flags = data.get("flags")
+            raw_doh = data.get("doh")
+            raw_ads = data.get("ads")
+        else:
+            report.append({"url": url, "ok": False, "error": "返回不是 JSON 对象或数组"})
+            log(f"[skip] 非 JSON 对象/数组: {url}")
             continue
 
         before = len(sites)
-        for site in data.get("sites") or []:
+        for site in raw_sites:
             if isinstance(site, dict):
                 add_site(normalize_site(site, url))
 
-        for parse in data.get("parses") or []:
+        for parse in raw_parses:
             if not isinstance(parse, dict):
                 continue
             k = (parse.get("name") or "") + "|" + (parse.get("url") or parse.get("api") or "")
@@ -255,7 +276,7 @@ def collect(upstreams):
             parse_keys.add(k)
             parses.append(parse)
 
-        for rule in data.get("rules") or []:
+        for rule in raw_rules:
             if not isinstance(rule, dict):
                 continue
             k = (rule.get("host") or "") + "|" + (rule.get("url") or "")
@@ -264,17 +285,14 @@ def collect(upstreams):
             rule_keys.add(k)
             rules.append(rule)
 
-        raw_flags = data.get("flags")
         if isinstance(raw_flags, dict):
             for k, v in raw_flags.items():
                 flags.setdefault(k, v)
 
-        raw_doh = data.get("doh")
         if isinstance(raw_doh, dict):
             for k, v in raw_doh.items():
                 doh.setdefault(k, v)
 
-        raw_ads = data.get("ads")
         if isinstance(raw_ads, list):
             for ad in raw_ads:
                 if ad and ad not in ads:
@@ -292,15 +310,14 @@ def collect(upstreams):
                 seen.add(key)
                 sites.insert(0, site)
 
-    raw = {
+    return {
         "sites": sites,
         "parses": parses,
         "rules": rules,
         "flags": flags,
         "doh": doh,
         "ads": ads,
-    }
-    return raw, report
+    }, report
 
 
 def apply_common(sites, common):
@@ -330,9 +347,24 @@ def apply_common(sites, common):
 
 
 def apply_profile(sites, profile):
-    """按 profile 过滤：only_keywords / block_keywords / prefer / 数量限制。"""
+    """按 profile 过滤：only_keywords / block_keywords / api 封禁 / prefer / 数量限制。"""
     def text(s):
         return ((s.get("name") or "") + (s.get("key") or "")).lower()
+
+    # 按 api 关键词 / 域名封禁（用于把成人后端挡在老人版/自用版外）
+    block_api_kw = [k.lower() for k in (profile.get("block_api_keywords") or []) if k]
+    block_domains = set(d.lower() for d in (profile.get("block_api_domains") or []) if d)
+    if block_api_kw or block_domains:
+        def api_bad(s):
+            api = (s.get("api") or "").lower()
+            if any(k in api for k in block_api_kw):
+                return True
+            if block_domains and urlparse(api).netloc in block_domains:
+                return True
+            return False
+        before = len(sites)
+        sites = [s for s in sites if not api_bad(s)]
+        log(f"[profile] 按 api 封禁 {before - len(sites)} 个站点")
 
     only = [k.lower() for k in (profile.get("only_keywords") or []) if k]
     if only:
@@ -354,6 +386,20 @@ def apply_profile(sites, profile):
     return sites
 
 
+def dedup_by_api(sites):
+    """按 api 去重（成人版里两份清单常有重复）。"""
+    seen = set()
+    out = []
+    for s in sites:
+        api = (s.get("api") or "").strip()
+        sig = api if api.startswith(("http://", "https://")) else site_key(s)
+        if not sig or sig in seen:
+            continue
+        seen.add(sig)
+        out.append(s)
+    return out
+
+
 def make_config(psites, raw):
     return {
         "sites": psites,
@@ -371,15 +417,49 @@ def write_json(path: Path, obj) -> None:
     path.write_text(json.dumps(obj, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
+def merge_raw(raw_g, raw_a):
+    return {
+        "parses": raw_g["parses"] + raw_a["parses"],
+        "rules": raw_g["rules"] + raw_a["rules"],
+        "flags": {**raw_a["flags"], **raw_g["flags"]},
+        "doh": {**raw_a["doh"], **raw_g["doh"]},
+        "ads": raw_g["ads"] + [a for a in raw_a["ads"] if a not in raw_g["ads"]],
+    }
+
+
 def main() -> int:
-    upstreams = load_upstreams()
-    if not upstreams:
-        log("[warn] upstreams.txt 没有可用地址，将生成空配置。请先添加上游源（见 README）。")
+    general = load_upstreams(UPSTREAMS_FILE)
+    adult = load_upstreams(UPSTREAMS_ADULT_FILE)
+    if not general and not adult:
+        log("[warn] upstreams.txt / upstreams-adult.txt 都没有可用地址。")
 
     common, profiles = load_config()
-    raw, report = collect(upstreams)
-    sites = apply_common(raw["sites"], common)
-    sites, dropped = health_check(sites, common)
+
+    # 通用上游 -> 老人版 / 自用版
+    raw_g, report_g = collect(general) if general else (empty_raw(), [])
+    sites_g = apply_common(raw_g["sites"], common)
+    sites_g, dropped_g = health_check(sites_g, common)
+
+    # 成人上游 -> 只进成人版
+    raw_a, report_a = collect(adult) if adult else (empty_raw(), [])
+    sites_a = apply_common(raw_a["sites"], common)
+    sites_a, dropped_a = health_check(sites_a, common)
+
+    raw = merge_raw(raw_g, raw_a)
+    report = report_g + report_a
+    dropped = dropped_g + dropped_a
+
+    # 从成人上游提取域名，用于把成人后端挡在老人版/自用版之外
+    shared = set(d.lower() for d in (common.get("shared_adult_domains") or []))
+    adult_domains = set()
+    for s in sites_a:
+        api = s.get("api") or ""
+        if api.startswith(("http://", "https://")):
+            host = urlparse(api).netloc.lower()
+            if host:
+                adult_domains.add(host)
+    block_domains = adult_domains - shared
+    log(f"[common] 成人域名 {len(adult_domains)} 个，封禁 {len(block_domains)} 个（共用域保留 {len(shared)}）")
 
     DIST.mkdir(parents=True, exist_ok=True)
 
@@ -389,7 +469,20 @@ def main() -> int:
         if profile is None:
             log(f"[warn] filter.json 缺少 profile: {pname}")
             continue
-        results[pname] = apply_profile(sites, profile)
+        if pname == "adult":
+            # 成人上游的源全部保留；再从通用池里挑命中关键词的
+            kw = [k.lower() for k in (profile.get("only_keywords") or []) if k]
+            extra = [s for s in sites_g
+                     if any(k in ((s.get("name") or "") + (s.get("key") or "")).lower()
+                            for k in kw)]
+            pool = dedup_by_api(sites_a + extra)
+            prof = dict(profile)
+            prof["only_keywords"] = []   # sites_a 已确定是成人源，不再过滤
+            results[pname] = apply_profile(pool, prof)
+        else:
+            prof = dict(profile)
+            prof["block_api_domains"] = list(block_domains)
+            results[pname] = apply_profile(sites_g, prof)
 
     for fname, pname in OUTPUTS:
         if pname in results:
@@ -403,8 +496,10 @@ def main() -> int:
     lines = [
         "# 构建结果",
         "",
-        f"- 上游数量：{len(upstreams)}",
-        f"- 通用过滤后站点：{len(sites)}",
+        f"- 通用上游数量：{len(general)}",
+        f"- 成人上游数量：{len(adult)}",
+        f"- 通用池过滤后站点：{len(sites_g)}",
+        f"- 成人池过滤后站点：{len(sites_a)}",
         f"- 健康检查剔除：{len(dropped)}",
         "",
         "## 各版本站点数",
@@ -413,8 +508,14 @@ def main() -> int:
     for fname, pname in OUTPUTS:
         if pname in results:
             lines.append(f"- {fname}（{pname}）：{len(results[pname])} 个站")
-    lines += ["", "## 上游明细", ""]
-    for item in report:
+    lines += ["", "## 上游明细（通用）", ""]
+    for item in report_g:
+        if item["ok"]:
+            lines.append(f"- ✅ {item['url']}（新增 {item['added']}）")
+        else:
+            lines.append(f"- ❌ {item['url']}（{item['error']}）")
+    lines += ["", "## 上游明细（成人）", ""]
+    for item in report_a:
         if item["ok"]:
             lines.append(f"- ✅ {item['url']}（新增 {item['added']}）")
         else:
