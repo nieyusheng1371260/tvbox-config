@@ -1,0 +1,10 @@
+# 上游配置地址列表：每行一个，# 开头为注释。
+# 建议放 2~5 个你信任的公开配置（太多会拖慢构建，也更容易整体失效）。
+#
+# 例：
+# https://example.com/tvbox/config.json
+#
+# 获取途径：GitHub 搜 "tvbox 配置" / "catvod json" / "tvbox 接口"。
+# 优先选托管在 GitHub（raw.githubusercontent.com）的，比个人域名稳定。
+#
+# 也可以把常用源直接写进 local_sources.json，聚合时优先级最高、放最前面。
