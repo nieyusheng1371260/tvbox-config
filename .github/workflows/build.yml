@@ -9,6 +9,7 @@ on:
     branches: [main]
     paths:
       - "upstreams.txt"
+      - "upstreams-adult.txt"
       - "local_sources.json"
       - "filter.json"
       - "build.py"
