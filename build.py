@@ -79,6 +79,10 @@ def load_filter() -> dict:
         "prefer_keywords": [],
         "lite_keywords": [],
         "max_sites": 0,
+        # 只保留匹配该正则的 api（默认只留 http/https 直连源）
+        "api_require_regex": "^https?://",
+        # 丢弃 api 以这些前缀开头的源（如 csp_，需要额外 jar，老人用不稳）
+        "api_block_prefixes": ["csp_"],
     }
     defaults.update(load_json_file(FILTER_FILE, {}) or {})
     return defaults
@@ -116,6 +120,8 @@ def merge(upstreams, cfg):
     rules = []
     rule_keys = set()
     flags = {}
+    doh = {}
+    ads = []
     report = []
 
     def add_site(site):
@@ -167,8 +173,21 @@ def merge(upstreams, cfg):
             rule_keys.add(k)
             rules.append(rule)
 
-        for k, v in (data.get("flags") or {}).items():
-            flags.setdefault(k, v)
+        raw_flags = data.get("flags")
+        if isinstance(raw_flags, dict):
+            for k, v in raw_flags.items():
+                flags.setdefault(k, v)
+
+        raw_doh = data.get("doh")
+        if isinstance(raw_doh, dict):
+            for k, v in raw_doh.items():
+                doh.setdefault(k, v)
+
+        raw_ads = data.get("ads")
+        if isinstance(raw_ads, list):
+            for ad in raw_ads:
+                if ad and ad not in ads:
+                    ads.append(ad)
 
         added = len(sites) - before
         report.append({"url": url, "ok": True, "added": added})
@@ -194,6 +213,22 @@ def merge(upstreams, cfg):
             )
         ]
         log(f"[filter] 黑名单过滤 {before - len(sites)} 个站点")
+
+    # 只保留直连 API（http/https），丢掉 csp_ 等需要额外 jar 的源
+    api_require = cfg.get("api_require_regex")
+    if api_require:
+        rx = re.compile(api_require)
+        before = len(sites)
+        sites = [s for s in sites
+                 if isinstance(s.get("api"), str) and rx.search(s["api"])]
+        log(f"[filter] 仅保留直连 API，过滤 {before - len(sites)} 个站点")
+
+    api_block = [p for p in (cfg.get("api_block_prefixes") or []) if p]
+    if api_block:
+        before = len(sites)
+        sites = [s for s in sites
+                 if not any((s.get("api") or "").startswith(p) for p in api_block)]
+        log(f"[filter] 按 api 前缀过滤 {before - len(sites)} 个站点")
 
     # 排序：优先关键词靠前，其余按名称
     prefer = [k.lower() for k in cfg.get("prefer_keywords") or []]
@@ -226,6 +261,8 @@ def merge(upstreams, cfg):
         "parses": parses,
         "rules": rules,
         "flags": flags,
+        "doh": doh,
+        "ads": ads,
     }
     lite = dict(config)
     lite["sites"] = lite_sites
