@@ -77,12 +77,27 @@ python build.py
   "api_require_regex": "^https?://",  // 只保留匹配的 api（默认只留 http/https 直连）
   "api_block_prefixes": ["csp_"],     // 丢弃 api 以这些前缀开头的源
   "api_block_keywords": ["raw.githubusercontent.com", ".jar", ".js"],
-  "lite_max_sites": 12       // 精简版保留的站点数
+  "lite_max_sites": 12,      // 精简版保留的站点数
+  "health_check": {          // 源健康检查：构建时并发探测，剔除失效源
+    "enabled": true,
+    "timeout": 10,         // 单源超时（秒）
+    "concurrency": 24,      // 并发数
+    "retries": 1,           // 失败重试次数
+    "whitelist": []         // 关键词白名单，命中的源不检查、一定保留
+  }
 }
 ```
 
 已内置的过滤：只留 http/https 直连采集源，丢弃 `csp_`/GitHub raw 的 jar/js 源，
 并按关键词剔除成人、游戏、网盘、豆瓣等非影视条目。
+
+### 源健康检查说明
+
+- 构建时并发探测每个源的 `api`，**连接失败/超时/HTTP 4xx-5xx 就剔除**；
+- `403/429`（反爬）视为存活，不误杀；
+- 探测在 GitHub 云端进行，**个别国内源可能因跨境网络被误判**，
+  把对应源名/关键词加进 `whitelist` 即可保留；
+- 被剔除的源会列在 `summary.md` 的「健康检查剔除」里。
 
 ---
 
