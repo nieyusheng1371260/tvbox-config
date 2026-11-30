@@ -83,6 +83,10 @@ def load_filter() -> dict:
         "api_require_regex": "^https?://",
         # 丢弃 api 以这些前缀开头的源（如 csp_，需要额外 jar，老人用不稳）
         "api_block_prefixes": ["csp_"],
+        # 丢弃 api 中包含这些关键词的源（如 GitHub raw 的 jar/js）
+        "api_block_keywords": ["raw.githubusercontent.com", ".jar", ".js"],
+        # 精简版（老人用）的站点数
+        "lite_max_sites": 12,
     }
     defaults.update(load_json_file(FILTER_FILE, {}) or {})
     return defaults
@@ -114,7 +118,6 @@ def site_key(site: dict) -> str:
 def merge(upstreams, cfg):
     sites = []
     seen = set()
-    lives = {}
     parses = []
     parse_keys = set()
     rules = []
@@ -148,12 +151,6 @@ def merge(upstreams, cfg):
         for site in data.get("sites") or []:
             if isinstance(site, dict):
                 add_site(normalize_site(site, url))
-
-        for live in data.get("lives") or []:
-            if not isinstance(live, dict):
-                continue
-            k = live.get("name") or json.dumps(live, sort_keys=True, ensure_ascii=False)
-            lives.setdefault(k, live)
 
         for parse in data.get("parses") or []:
             if not isinstance(parse, dict):
@@ -230,6 +227,13 @@ def merge(upstreams, cfg):
                  if not any((s.get("api") or "").startswith(p) for p in api_block)]
         log(f"[filter] 按 api 前缀过滤 {before - len(sites)} 个站点")
 
+    api_kw = [k.lower() for k in (cfg.get("api_block_keywords") or []) if k]
+    if api_kw:
+        before = len(sites)
+        sites = [s for s in sites
+                 if not any(k in (s.get("api") or "").lower() for k in api_kw)]
+        log(f"[filter] 按 api 关键词过滤 {before - len(sites)} 个站点")
+
     # 排序：优先关键词靠前，其余按名称
     prefer = [k.lower() for k in cfg.get("prefer_keywords") or []]
 
@@ -245,6 +249,7 @@ def merge(upstreams, cfg):
         sites = sites[:max_sites]
         log(f"[filter] 仅保留前 {max_sites} 个站点")
 
+    lite_max = int(cfg.get("lite_max_sites") or 10)
     lite_kw = [k.lower() for k in cfg.get("lite_keywords") or []]
     if lite_kw:
         lite_sites = [
@@ -253,11 +258,11 @@ def merge(upstreams, cfg):
                    for k in lite_kw)
         ]
     else:
-        lite_sites = sites[:10]
+        lite_sites = sites[:lite_max]
 
     config = {
         "sites": sites,
-        "lives": list(lives.values()),
+        "lives": [],
         "parses": parses,
         "rules": rules,
         "flags": flags,
