@@ -27,7 +27,9 @@
 
 ## 二、上游源
 
-`upstreams.txt` 已预填 3 个「每日自动更新」的聚合仓库：
+分两个文件：
+
+**`upstreams.txt`（通用，给老人版/自用版）** 已预填 3 个「每日自动更新」的聚合仓库：
 
 ```
 https://raw.githubusercontent.com/qiuzhu682003/tvbox/main/tvbox.json
@@ -35,8 +37,15 @@ https://raw.githubusercontent.com/Inliang/tvbox/main/zijian.json
 https://raw.githubusercontent.com/jovian-zhibai/tvbox-sync-config/main/output/单仓聚合.json
 ```
 
-- 建议放 **2~5 个**。
-- 公开配置可在 GitHub 搜 `tvbox 配置` / `catvod json` / `tvbox 接口`。
+**`upstreams-adult.txt`（成人，只给成人版）**：
+
+```
+https://raw.githubusercontent.com/fangkuia/XPTV/main/CMS/AV.json
+https://raw.githubusercontent.com/zyscdx/tvbox/main/10.txt
+```
+
+- 通用上游建议放 **2~5 个**；公开配置可在 GitHub 搜 `tvbox 配置` / `catvod json`。
+- 成人上游单独放，**不会污染老人版/自用版**（脚本会自动把这些域名从 lite/self 里封掉）。
 - 优先选托管在 GitHub（`raw.githubusercontent.com`）的，比个人域名稳定。
 - 也可以把常用源直接写进 `local_sources.json`，聚合时**优先级最高、排最前**。
 - 注意：上游地址只要能从 GitHub Actions 访问即可（构建在云端跑），不要求盒子能直连。
@@ -86,6 +95,7 @@ python build.py
     "api_require_regex": "^https?://",
     "api_block_prefixes": ["csp_"],
     "api_block_keywords": ["raw.githubusercontent.com", ".jar", ".js"],
+    "shared_adult_domains": ["hhzyapi.com"],
     "health_check": {
       "enabled": true,
       "timeout": 10,
@@ -117,6 +127,8 @@ python build.py
 要点：
 
 - **通用过滤**（`common`）：只留 http/https 直连采集源，丢弃 `csp_`/GitHub raw 的 jar/js 源。
+- **shared_adult_domains**：成人上游里、但同时提供正常源的域名（如 `hhzyapi.com` 火狐），
+  这些域名**不封**，避免误伤老人版；其余成人域名会自动从 lite/self 里封掉。
 - **block_keywords**：名称含这些词的源直接丢弃（如 游戏 / 网盘 / 成人）。
 - **only_keywords**：只保留名称含这些词的源（成人版用它做白名单）。
 - **site_limit**：该版本最多保留多少个站；`lite` 设 12，其余设 0（不限）。
