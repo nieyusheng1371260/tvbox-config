@@ -3,6 +3,7 @@
     "api_require_regex": "^https?://",
     "api_block_prefixes": ["csp_"],
     "api_block_keywords": ["raw.githubusercontent.com", ".jar", ".js"],
+    "api_allow_keywords": ["zxlik.github.io/tvbox-config/home.js"],
     "shared_adult_domains": [],
     "adult_domain_keywords": ["av", "成人", "美少女", "香奶儿", "黑料", "jkun", "老色逼", "色逼", "越南", "狐妖", "白嫖", "麻豆", "无码", "番号", "三级", "伦理", "女优"],
     "health_check": {
@@ -17,14 +18,14 @@
     "lite": {
       "comment": "老人版：少量稳定源，纯点播。黑名单要精准，避免误伤正常源",
       "block_keywords": ["游戏", "音乐", "网盘", "云盘", "配置", "豆瓣", "预告", "扫码", "av", "成人", "美少女", "香奶儿", "黑料", "jkun", "老色逼", "色逼", "越南", "狐妖", "白嫖", "麻豆", "无码", "番号", "三级", "伦理", "女优"],
-      "prefer_keywords": [],
+      "prefer_keywords": ["经典老剧"],
       "max_sites": 0,
       "site_limit": 12
     },
     "self": {
       "comment": "自用版：电影/电视剧/动漫，不含成人。黑名单同老人版",
       "block_keywords": ["游戏", "音乐", "网盘", "云盘", "配置", "豆瓣", "预告", "扫码", "av", "成人", "美少女", "香奶儿", "黑料", "jkun", "老色逼", "色逼", "越南", "狐妖", "白嫖", "麻豆", "无码", "番号", "三级", "伦理", "女优"],
-      "prefer_keywords": [],
+      "prefer_keywords": ["经典老剧"],
       "max_sites": 0,
       "site_limit": 0
     },
