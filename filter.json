@@ -1,21 +1,38 @@
 {
-  "block_keywords": [
-    "游戏", "音乐", "网盘", "云盘", "配置", "豆瓣", "预告", "扫码",
-    "白嫖", "美少女", "香奶儿", "黄av", "黑料", "成人", "老色逼", "色逼",
-    "jkun", "越南", "狐妖"
-  ],
-  "prefer_keywords": [],
-  "lite_keywords": [],
-  "max_sites": 0,
-  "api_require_regex": "^https?://",
-  "api_block_prefixes": ["csp_"],
-  "api_block_keywords": ["raw.githubusercontent.com", ".jar", ".js"],
-  "lite_max_sites": 12,
-  "health_check": {
-    "enabled": true,
-    "timeout": 10,
-    "concurrency": 24,
-    "retries": 1,
-    "whitelist": []
+  "common": {
+    "api_require_regex": "^https?://",
+    "api_block_prefixes": ["csp_"],
+    "api_block_keywords": ["raw.githubusercontent.com", ".jar", ".js"],
+    "health_check": {
+      "enabled": true,
+      "timeout": 10,
+      "concurrency": 24,
+      "retries": 1,
+      "whitelist": []
+    }
+  },
+  "profiles": {
+    "lite": {
+      "comment": "老人版：少量稳定源，纯点播",
+      "block_keywords": ["游戏", "音乐", "网盘", "云盘", "配置", "豆瓣", "预告", "扫码", "成人", "黄av", "美少女", "香奶儿", "黑料", "jkun", "老色逼", "色逼", "越南", "狐妖", "白嫖"],
+      "prefer_keywords": [],
+      "max_sites": 0,
+      "site_limit": 12
+    },
+    "self": {
+      "comment": "自用版：电影/电视剧/动漫，不含成人",
+      "block_keywords": ["游戏", "音乐", "网盘", "云盘", "配置", "豆瓣", "预告", "扫码", "成人", "黄av", "美少女", "香奶儿", "黑料", "jkun", "老色逼", "色逼", "越南", "狐妖", "白嫖"],
+      "prefer_keywords": [],
+      "max_sites": 0,
+      "site_limit": 0
+    },
+    "adult": {
+      "comment": "成人版：只保留成人源",
+      "only_keywords": ["成人", "黄av", "美少女", "香奶儿", "黑料", "jkun", "老色逼", "色逼", "越南", "狐妖", "白嫖"],
+      "block_keywords": [],
+      "prefer_keywords": [],
+      "max_sites": 0,
+      "site_limit": 0
+    }
   }
 }
