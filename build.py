@@ -5,8 +5,13 @@
 流程：
   读取 upstreams.txt 里的上游配置地址
     -> 逐个抓取、校验、把相对地址解析成绝对地址
-    -> 去重、黑名单过滤、排序
-    -> 生成 dist/config.json（全量）和 dist/config.lite.json（精简版，给老人用）
+    -> 合并、去重
+    -> 通用过滤（只留 http/https 直连源，丢掉 csp_/jar/js）
+    -> 健康检查（并发探测，剔除失效源）
+    -> 按 filter.json 里的 profiles 生成多份配置：
+         config.lite.json   老人版（少量稳定源）
+         config.self.json   自用版（电影/电视剧/动漫，不含成人）
+         config.adult.json  成人版（只保留成人源）
     -> 生成 dist/summary.md 构建报告
 
 可放在 GitHub Actions 里定时运行，产物直接发布到 GitHub Pages。
@@ -35,26 +40,17 @@ UA = ("Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 "
 TIMEOUT = 15
 RETRIES = 2
 
+# 输出文件 -> profile 名
+OUTPUTS = [
+    ("config.lite.json", "lite"),
+    ("config.self.json", "self"),
+    ("config.adult.json", "adult"),
+]
+
 # 探测时不校验证书（模拟 App 的宽容策略，避免误杀自签/过期证书的源）
 _PROBE_SSL = ssl.create_default_context()
 _PROBE_SSL.check_hostname = False
 _PROBE_SSL.verify_mode = ssl.CERT_NONE
-
-
-def normalize_probe_url(url):
-    """把 URL 里的中文/非 ASCII 字符做百分号编码，中文域名做 IDNA。"""
-    parts = urlsplit(url)
-    netloc = parts.netloc
-    try:
-        netloc.encode("ascii")
-    except UnicodeEncodeError:
-        try:
-            netloc = netloc.encode("idna").decode("ascii")
-        except Exception:  # noqa: BLE001
-            pass
-    path = quote(parts.path, safe="/%:@!$&'()*+,;=~[]")
-    query = quote(parts.query, safe="=&%:@!$&'()*+,;=~[]/?")
-    return urlunsplit((parts.scheme, netloc, path, query, ""))
 
 
 def log(msg: str) -> None:
@@ -73,6 +69,22 @@ def fetch(url: str) -> bytes:
             last_exc = exc
             time.sleep(1.0 * attempt)
     raise last_exc
+
+
+def normalize_probe_url(url):
+    """把 URL 里的中文/非 ASCII 字符做百分号编码，中文域名做 IDNA。"""
+    parts = urlsplit(url)
+    netloc = parts.netloc
+    try:
+        netloc.encode("ascii")
+    except UnicodeEncodeError:
+        try:
+            netloc = netloc.encode("idna").decode("ascii")
+        except Exception:  # noqa: BLE001
+            pass
+    path = quote(parts.path, safe="/%:@!$&'()*+,;=~[]")
+    query = quote(parts.query, safe="=&%:@!$&'()*+,;=~[]/?")
+    return urlunsplit((parts.scheme, netloc, path, query, ""))
 
 
 def probe_site(site, timeout, retries):
@@ -103,9 +115,9 @@ def probe_site(site, timeout, retries):
     return False, last
 
 
-def health_check(sites, cfg):
+def health_check(sites, common):
     """并发探测所有源，剔除失效的；返回 (存活站点, 被剔除列表)。"""
-    hc = cfg.get("health_check") or {}
+    hc = common.get("health_check") or {}
     if not hc.get("enabled", False):
         return sites, []
     timeout = int(hc.get("timeout") or 10)
@@ -162,31 +174,15 @@ def load_json_file(path: Path, default):
         return default
 
 
-def load_filter() -> dict:
-    defaults = {
-        "block_keywords": [],
-        "prefer_keywords": [],
-        "lite_keywords": [],
-        "max_sites": 0,
-        # 只保留匹配该正则的 api（默认只留 http/https 直连源）
-        "api_require_regex": "^https?://",
-        # 丢弃 api 以这些前缀开头的源（如 csp_，需要额外 jar，老人用不稳）
-        "api_block_prefixes": ["csp_"],
-        # 丢弃 api 中包含这些关键词的源（如 GitHub raw 的 jar/js）
-        "api_block_keywords": ["raw.githubusercontent.com", ".jar", ".js"],
-        # 精简版（老人用）的站点数
-        "lite_max_sites": 12,
-        # 源健康检查：构建时并发探测，剔除失效源
-        "health_check": {
-            "enabled": True,
-            "timeout": 10,
-            "concurrency": 24,
-            "retries": 1,
-            "whitelist": [],
-        },
-    }
-    defaults.update(load_json_file(FILTER_FILE, {}) or {})
-    return defaults
+def load_config():
+    """返回 (common, profiles)。兼容旧版只有顶层字段的 filter.json。"""
+    data = load_json_file(FILTER_FILE, {}) or {}
+    common = data.get("common") or {}
+    profiles = data.get("profiles") or {}
+    if not profiles:
+        profiles = {"lite": data}
+        common = {}
+    return common, profiles
 
 
 def resolve_url(base_url: str, value):
@@ -212,7 +208,8 @@ def site_key(site: dict) -> str:
     return (site.get("key") or site.get("name") or "").strip()
 
 
-def merge(upstreams, cfg):
+def collect(upstreams):
+    """拉取并合并所有上游，返回未做 profile 过滤的原始数据。"""
     sites = []
     seen = set()
     parses = []
@@ -295,83 +292,78 @@ def merge(upstreams, cfg):
                 seen.add(key)
                 sites.insert(0, site)
 
-    # 黑名单过滤
-    block = [k.lower() for k in cfg.get("block_keywords") or []]
-    if block:
-        before = len(sites)
-        sites = [
-            s for s in sites
-            if not any(
-                k in (s.get("name") or "").lower() or k in (s.get("key") or "").lower()
-                for k in block
-            )
-        ]
-        log(f"[filter] 黑名单过滤 {before - len(sites)} 个站点")
-
-    # 只保留直连 API（http/https），丢掉 csp_ 等需要额外 jar 的源
-    api_require = cfg.get("api_require_regex")
-    if api_require:
-        rx = re.compile(api_require)
-        before = len(sites)
-        sites = [s for s in sites
-                 if isinstance(s.get("api"), str) and rx.search(s["api"])]
-        log(f"[filter] 仅保留直连 API，过滤 {before - len(sites)} 个站点")
-
-    api_block = [p for p in (cfg.get("api_block_prefixes") or []) if p]
-    if api_block:
-        before = len(sites)
-        sites = [s for s in sites
-                 if not any((s.get("api") or "").startswith(p) for p in api_block)]
-        log(f"[filter] 按 api 前缀过滤 {before - len(sites)} 个站点")
-
-    api_kw = [k.lower() for k in (cfg.get("api_block_keywords") or []) if k]
-    if api_kw:
-        before = len(sites)
-        sites = [s for s in sites
-                 if not any(k in (s.get("api") or "").lower() for k in api_kw)]
-        log(f"[filter] 按 api 关键词过滤 {before - len(sites)} 个站点")
-
-    # 排序：优先关键词靠前，其余按名称
-    prefer = [k.lower() for k in cfg.get("prefer_keywords") or []]
-
-    def sort_key(s):
-        text = ((s.get("name") or "") + (s.get("key") or "")).lower()
-        hit = 0 if any(k in text for k in prefer) else 1
-        return (hit, (s.get("name") or "").lower())
-
-    sites.sort(key=sort_key)
-
-    max_sites = int(cfg.get("max_sites") or 0)
-    if max_sites and len(sites) > max_sites:
-        sites = sites[:max_sites]
-        log(f"[filter] 仅保留前 {max_sites} 个站点")
-
-    # 健康检查：剔除失效源（在选精简版之前，保证精简版也是干净的）
-    sites, dropped = health_check(sites, cfg)
-
-    lite_max = int(cfg.get("lite_max_sites") or 10)
-    lite_kw = [k.lower() for k in cfg.get("lite_keywords") or []]
-    if lite_kw:
-        lite_sites = [
-            s for s in sites
-            if any(k in ((s.get("name") or "") + (s.get("key") or "")).lower()
-                   for k in lite_kw)
-        ]
-    else:
-        lite_sites = sites[:lite_max]
-
-    config = {
+    raw = {
         "sites": sites,
-        "lives": [],
         "parses": parses,
         "rules": rules,
         "flags": flags,
         "doh": doh,
         "ads": ads,
     }
-    lite = dict(config)
-    lite["sites"] = lite_sites
-    return config, lite, report, dropped
+    return raw, report
+
+
+def apply_common(sites, common):
+    """通用过滤：只留 http/https 直连源，丢掉 csp_/jar/js。"""
+    api_require = common.get("api_require_regex")
+    if api_require:
+        rx = re.compile(api_require)
+        before = len(sites)
+        sites = [s for s in sites
+                 if isinstance(s.get("api"), str) and rx.search(s["api"])]
+        log(f"[common] 仅保留直连 API，过滤 {before - len(sites)}")
+
+    api_block = [p for p in (common.get("api_block_prefixes") or []) if p]
+    if api_block:
+        before = len(sites)
+        sites = [s for s in sites
+                 if not any((s.get("api") or "").startswith(p) for p in api_block)]
+        log(f"[common] 按 api 前缀过滤 {before - len(sites)}")
+
+    api_kw = [k.lower() for k in (common.get("api_block_keywords") or []) if k]
+    if api_kw:
+        before = len(sites)
+        sites = [s for s in sites
+                 if not any(k in (s.get("api") or "").lower() for k in api_kw)]
+        log(f"[common] 按 api 关键词过滤 {before - len(sites)}")
+    return sites
+
+
+def apply_profile(sites, profile):
+    """按 profile 过滤：only_keywords / block_keywords / prefer / 数量限制。"""
+    def text(s):
+        return ((s.get("name") or "") + (s.get("key") or "")).lower()
+
+    only = [k.lower() for k in (profile.get("only_keywords") or []) if k]
+    if only:
+        sites = [s for s in sites if any(k in text(s) for k in only)]
+
+    block = [k.lower() for k in (profile.get("block_keywords") or []) if k]
+    if block:
+        sites = [s for s in sites if not any(k in text(s) for k in block)]
+
+    prefer = [k.lower() for k in (profile.get("prefer_keywords") or []) if k]
+    sites = sorted(sites, key=lambda s: (0 if any(k in text(s) for k in prefer) else 1,
+                                        (s.get("name") or "").lower()))
+    max_sites = int(profile.get("max_sites") or 0)
+    if max_sites and len(sites) > max_sites:
+        sites = sites[:max_sites]
+    site_limit = int(profile.get("site_limit") or 0)
+    if site_limit and len(sites) > site_limit:
+        sites = sites[:site_limit]
+    return sites
+
+
+def make_config(psites, raw):
+    return {
+        "sites": psites,
+        "lives": [],
+        "parses": raw["parses"],
+        "rules": raw["rules"],
+        "flags": raw["flags"],
+        "doh": raw["doh"],
+        "ads": raw["ads"],
+    }
 
 
 def write_json(path: Path, obj) -> None:
@@ -384,43 +376,64 @@ def main() -> int:
     if not upstreams:
         log("[warn] upstreams.txt 没有可用地址，将生成空配置。请先添加上游源（见 README）。")
 
-    cfg = load_filter()
-    config, lite, report, dropped = merge(upstreams, cfg)
+    common, profiles = load_config()
+    raw, report = collect(upstreams)
+    sites = apply_common(raw["sites"], common)
+    sites, dropped = health_check(sites, common)
 
     DIST.mkdir(parents=True, exist_ok=True)
-    write_json(DIST / "config.json", config)
-    write_json(DIST / "config.lite.json", lite)
+
+    results = {}
+    for _fname, pname in OUTPUTS:
+        profile = profiles.get(pname)
+        if profile is None:
+            log(f"[warn] filter.json 缺少 profile: {pname}")
+            continue
+        results[pname] = apply_profile(sites, profile)
+
+    for fname, pname in OUTPUTS:
+        if pname in results:
+            write_json(DIST / fname, make_config(results[pname], raw))
+            log(f"[done] {fname}={len(results[pname])} 站点")
+
+    # 兼容旧地址：config.json = 自用版
+    if "self" in results:
+        write_json(DIST / "config.json", make_config(results["self"], raw))
 
     lines = [
         "# 构建结果",
         "",
         f"- 上游数量：{len(upstreams)}",
-        f"- 站点总数：{len(config['sites'])}",
-        f"- 精简站点：{len(lite['sites'])}",
+        f"- 通用过滤后站点：{len(sites)}",
         f"- 健康检查剔除：{len(dropped)}",
-        f"- 解析规则：{len(config['parses'])}",
         "",
-        "## 上游明细",
+        "## 各版本站点数",
         "",
     ]
+    for fname, pname in OUTPUTS:
+        if pname in results:
+            lines.append(f"- {fname}（{pname}）：{len(results[pname])} 个站")
+    lines += ["", "## 上游明细", ""]
     for item in report:
         if item["ok"]:
             lines.append(f"- ✅ {item['url']}（新增 {item['added']}）")
         else:
             lines.append(f"- ❌ {item['url']}（{item['error']}）")
-    lines += ["", "## 站点列表", ""]
-    for s in config["sites"]:
-        lines.append(f"- {s.get('name')}（{s.get('key')}）")
+    for fname, pname in OUTPUTS:
+        if pname not in results:
+            continue
+        lines += ["", f"## {fname} 站点列表", ""]
+        for s in results[pname]:
+            lines.append(f"- {s.get('name')}（{s.get('key')}）")
     if dropped:
         lines += ["", "## 健康检查剔除", ""]
         for s, reason in dropped:
             lines.append(f"- {s.get('name')} -> {reason}")
 
     (DIST / "summary.md").write_text("\n".join(lines), encoding="utf-8")
-
-    log(f"[done] config.json={len(config['sites'])} 站点, "
-        f"config.lite.json={len(lite['sites'])} 站点")
-    log("[url] 老人端填：https://<用户名>.github.io/<仓库名>/config.lite.json")
+    log("[url] 老人版：https://<用户名>.github.io/<仓库名>/config.lite.json")
+    log("[url] 自用版：https://<用户名>.github.io/<仓库名>/config.self.json")
+    log("[url] 成人版：https://<用户名>.github.io/<仓库名>/config.adult.json")
     return 0
 
 
