@@ -4,8 +4,8 @@
 import {Spider} from 'catvod';
 
 const HOME_JSON = 'https://zxlik.github.io/tvbox-config/home.json';
-const HOME_CMS = 'https://zxlik.github.io/tvbox-config/home-cms.json';
-const FALLBACK_CMS = ['https://360zy.com/api.php/provide/vod/'];
+// 采集站列表：构建时生成并内嵌（也可在 home.json 里用 cms 覆盖）
+const BUILTIN_CMS = /*__CMS__*/[];
 
 export default class ClassicSpider extends Spider {
 
@@ -68,14 +68,8 @@ export default class ClassicSpider extends Spider {
         // 加时间戳防止 CDN 缓存，保证改完文件、重开 App 就能看到
         const t = Date.now();
         const cfg = await this.net.json(HOME_JSON + '?t=' + t);
-        let cms = Array.isArray(cfg.cms) ? cfg.cms : [];
-        if (cms.length === 0) {
-            try {
-                const c = await this.net.json(HOME_CMS + '?t=' + t);
-                if (Array.isArray(c.cms)) cms = c.cms;
-            } catch (e) {}
-        }
-        if (cms.length === 0) cms = FALLBACK_CMS;
+        let cms = Array.isArray(cfg.cms) && cfg.cms.length ? cfg.cms : BUILTIN_CMS;
+        if (!cms || cms.length === 0) cms = ['https://360zy.com/api.php/provide/vod/'];
         cfg.cms = cms;
         return cfg;
     }
