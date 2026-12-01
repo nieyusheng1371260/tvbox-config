@@ -556,17 +556,18 @@ def main() -> int:
     if "self" in results:
         write_json(DIST / "config.json", make_config(results["self"], raw))
 
-    # 首页源文件一并发布，供 App 加载（home.js 会被设为“点播首页”）
-    for fname in ("home.js", "home.json"):
-        src = ROOT / fname
-        if src.exists():
-            (DIST / fname).write_text(src.read_text(encoding="utf-8"), encoding="utf-8")
-            log(f"[done] 发布 {fname}")
-
-    # 生成首页源用的采集站列表（取通用池里盒子能看的标准 CMS 接口）
+    # 首页源：把采集站列表内嵌进 home.js 再发布（减少 App 运行时的网络请求）
     cms = build_cms_list(sites_g, profiles)
-    write_json(DIST / "home-cms.json", {"cms": cms})
-    log(f"[done] home-cms.json={len(cms)} 个采集站")
+    src = ROOT / "home.js"
+    if src.exists():
+        js = src.read_text(encoding="utf-8").replace(
+            "/*__CMS__*/[]", json.dumps(cms, ensure_ascii=False))
+        (DIST / "home.js").write_text(js, encoding="utf-8")
+        log(f"[done] 发布 home.js（内嵌 {len(cms)} 个采集站）")
+    hj = ROOT / "home.json"
+    if hj.exists():
+        (DIST / "home.json").write_text(hj.read_text(encoding="utf-8"), encoding="utf-8")
+        log("[done] 发布 home.json")
 
     lines = [
         "# 构建结果",
