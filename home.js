@@ -18,8 +18,8 @@ export default class ClassicSpider extends Spider {
     async homeVideoContent() {
         // 1) 优先用构建期解析好的静态数据
         try {
-            const data = await this.net.json(HOME_DATA + '?t=' + Date.now());
-            if (data && Array.isArray(data.list) && data.list.length) return {list: data.list};
+            const data = await this.getHomeData();
+            if (data && data.length) return {list: data};
         } catch (e) {}
         // 2) 回退：运行时解析
         try {
@@ -41,6 +41,12 @@ export default class ClassicSpider extends Spider {
         try {
             const token = String(ids[0] || '');
             if (token.startsWith('raw:')) return {list: []};
+            // 预解析数据里已带播放线路，直接回（不依赖运行时采集站）
+            const data = await this.getHomeData();
+            if (data) {
+                const hit = data.find((x) => x.vod_id === token);
+                if (hit) return {list: [hit]};
+            }
             let cms = '', sid = '';
             const bar = token.indexOf('|');
             if (bar > 0 && token.slice(0, bar).startsWith('http')) {
@@ -80,6 +86,17 @@ export default class ClassicSpider extends Spider {
     }
 
     // ---------------- 内部 ----------------
+
+    async getHomeData() {
+        if (this._data) return this._data;
+        try {
+            const d = await this.net.json(HOME_DATA + '?t=' + Date.now());
+            this._data = (d && Array.isArray(d.list)) ? d.list : null;
+        } catch (e) {
+            this._data = null;
+        }
+        return this._data;
+    }
 
     async getConfig() {
         const t = Date.now();
