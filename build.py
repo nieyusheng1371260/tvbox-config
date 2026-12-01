@@ -525,6 +525,41 @@ def filter_play_lines(v):
     return keep_f, keep_u
 
 
+def build_voice_index(cms_list, limit=1500):
+    """从采集站抓剧单，生成手机语音搜剧用的本地索引（静态 JSON，网页本地搜）。"""
+    seen = set()
+    out = []
+    for cms in cms_list[:2]:
+        for page in range(1, 21):
+            if len(out) >= limit:
+                break
+            try:
+                url = cms + "?ac=list&page=" + str(page)
+                data = json.loads(fetch(url, timeout=10, retries=1).decode("utf-8", "ignore"))
+            except Exception:
+                break
+            lst = data.get("list") or []
+            if not lst:
+                break
+            for v in lst:
+                name = v.get("vod_name") or ""
+                sid = str(v.get("vod_id") or "")
+                if not name or not sid:
+                    continue
+                key = name + "|" + sid
+                if key in seen:
+                    continue
+                seen.add(key)
+                out.append({
+                    "name": name,
+                    "pic": v.get("vod_pic") or "",
+                    "cms": cms,
+                    "sid": sid,
+                    "remarks": v.get("vod_remarks") or "",
+                })
+    return out[:limit]
+
+
 def resolve_home_shows(home_path, cms_list, budget=240, max_cms=8):
     """构建期解析剧单：先在多个采集站里找最佳匹配，再取详情。
 
@@ -736,6 +771,14 @@ def main() -> int:
     log(f"[done] home-data.json={len(shows)} 部剧")
     for line in show_report:
         log(f"[home] {line}")
+
+    # 手机语音搜剧用的本地索引
+    index = build_voice_index(cms)
+    # 首页已有的剧优先排前面
+    home_names = {s.get("vod_name") for s in shows}
+    index.sort(key=lambda x: 0 if x["name"] in home_names else 1)
+    write_json(DIST / "voice-index.json", {"list": index})
+    log(f"[done] voice-index.json={len(index)} 条")
 
     lines = [
         "# 构建结果",
