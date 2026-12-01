@@ -20,7 +20,8 @@ data class Item(
     val pic: String,
     val remarks: String,
     val sid: String,
-    val cms: String
+    val cms: String,
+    val hint: String = ""
 )
 
 object Api {
@@ -150,10 +151,10 @@ object Api {
                         row.put("vod_id", item.sid)
                         row.put("cms", item.cms)
                     }
-                    val newList = JSONArray().put(row)
-                    for (i in 0 until kept.length()) newList.put(kept.get(i))
+                    val newList = JSONArray().put(row as Any)
+                    for (i in 0 until kept.length()) newList.put(kept.get(i) as Any)
                     while (newList.length() > 30) newList.remove(newList.length() - 1)
-                    content.put("list", newList)
+                    content.put("list", newList as Any)
 
                     val body = JSONObject()
                         .put("message", "voice push: " + item.name)
