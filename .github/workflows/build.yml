@@ -15,6 +15,7 @@ on:
       - "home.json"
       - "home.js"
       - "voice.html"
+      - "voice-config.json"
       - "build.py"
 
 permissions:
