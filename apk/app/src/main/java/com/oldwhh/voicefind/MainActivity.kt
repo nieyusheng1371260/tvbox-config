@@ -62,6 +62,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         checkPermission()
+        loadRemoteConfig()
 
         mic.setOnTouchListener { _, e ->
             when (e.actionMasked) {
@@ -74,6 +75,42 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.textBtn).setOnClickListener {
             val t = findViewById<EditText>(R.id.textInput).text.toString().trim()
             if (t.isNotEmpty()) searchAndShow(t)
+        }
+    }
+
+    /**
+     * 从仓库的 voice-config.json 拉取最新配置（远程为准）。
+     * 换 key 时只需在 GitHub 网页改那个文件，老人不用做任何事。
+     */
+    private fun loadRemoteConfig() {
+        scope.launch {
+            try {
+                val txt = withContext(Dispatchers.IO) {
+                    val req = Request.Builder()
+                        .url("https://zxlik.github.io/tvbox-config/voice-config.json?t=" + System.currentTimeMillis())
+                        .addHeader("User-Agent", "Mozilla/5.0")
+                        .build()
+                    okhttp3.OkHttpClient().newCall(req).execute().use { it.body?.string() }
+                }
+                val o = org.json.JSONObject(txt ?: "{}")
+                val e = prefs.edit()
+                if (o.optString("qkey").isNotEmpty()) {
+                    qkey.setText(o.getString("qkey")); e.putString("qkey", o.getString("qkey"))
+                }
+                if (o.optString("gtoken").isNotEmpty()) {
+                    gtoken.setText(o.getString("gtoken")); e.putString("gtoken", o.getString("gtoken"))
+                }
+                if (o.optString("owner").isNotEmpty()) {
+                    owner.setText(o.getString("owner")); e.putString("owner", o.getString("owner"))
+                }
+                if (o.optString("repo").isNotEmpty()) {
+                    repo.setText(o.getString("repo")); e.putString("repo", o.getString("repo"))
+                }
+                e.apply()
+                setStatus("配置已更新，点按钮说话")
+            } catch (e: Exception) {
+                setStatus("用本机配置（远程没拉到）")
+            }
         }
     }
 
