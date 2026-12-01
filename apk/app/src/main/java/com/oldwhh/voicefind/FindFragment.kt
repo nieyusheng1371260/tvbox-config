@@ -1,0 +1,133 @@
+package com.oldwhh.voicefind
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.Fragment
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+
+class FindFragment : Fragment() {
+
+    private lateinit var status: TextView
+    private lateinit var results: LinearLayout
+    private val recorder = WavRecorder()
+    private val scope = MainScope()
+    private var pressing = false
+
+    override fun onCreateView(
+        inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
+    ): View = inflater.inflate(R.layout.fragment_find, container, false)
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        status = view.findViewById(R.id.status)
+        results = view.findViewById(R.id.results)
+        setStatus("按住按钮说话")
+
+        if (ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.RECORD_AUDIO)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            ActivityCompat.requestPermissions(
+                requireActivity(), arrayOf(Manifest.permission.RECORD_AUDIO), 1
+            )
+        }
+
+        view.findViewById<Button>(R.id.mic).setOnTouchListener { _, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { pressing = true; startRec(); true }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (pressing) { pressing = false; stopRec() }
+                    true
+                }
+                else -> false
+            }
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        code: Int, perms: Array<out String>, grant: IntArray
+    ) {
+        if (grant.isNotEmpty() && grant[0] == PackageManager.PERMISSION_GRANTED) setStatus("可以说话了")
+        else setStatus("没有麦克风权限")
+    }
+
+    private fun setStatus(t: String) { if (isAdded) status.text = t }
+
+    private fun startRec() {
+        if (Cfg.getKey(requireContext()).isEmpty()) { setStatus("先去“设置”页填通义千问 key"); return }
+        try { recorder.start(); setStatus("请说话…") } catch (e: Exception) {
+            setStatus("打不开麦克风：" + e.message)
+        }
+    }
+
+    private fun stopRec() {
+        setStatus("识别中…")
+        val wav = recorder.stop()
+        if (wav.size < 1000) { setStatus("没录到声音，再试一次"); return }
+        scope.launch {
+            try {
+                val (name, hint) = Api.qwenVoiceToName(Cfg.getKey(requireContext()), wav)
+                if (name.isEmpty()) { setStatus("没听出来，再说一次吧"); return@launch }
+                setStatus("正在找《$name》…")
+                showRows(Api.search(name), name, hint)
+            } catch (e: Exception) { setStatus("识别失败：" + e.message) }
+        }
+    }
+
+    private fun searchAndShow(text: String) {
+        setStatus("正在找《$text》…")
+        scope.launch { showRows(Api.search(text), text, "") }
+    }
+
+    private suspend fun showRows(list: List<Item>, name: String, hint: String) {
+        val ctx = context ?: return
+        val show = if (list.isEmpty()) listOf(Item(name, "", "", "", "")) else list
+        if (list.isEmpty()) setStatus("没找到，直接加进去（电视端会自己找）")
+        else setStatus("找到 ${show.size} 个，点一下就能上看")
+        results.removeAllViews()
+        for (item in show) {
+            val v = LayoutInflater.from(ctx).inflate(R.layout.item_row, results, false)
+            v.findViewById<TextView>(R.id.rowName).text = item.name
+            v.findViewById<TextView>(R.id.rowRemarks).text = item.remarks
+            v.setOnClickListener { push(item) }
+            results.addView(v)
+        }
+    }
+
+    private fun push(item: Item) {
+        if (Cfg.getToken(requireContext()).isEmpty()) {
+            setStatus("先去“设置”页填 GitHub Token"); return
+        }
+        setStatus("正在加入首页…")
+        scope.launch {
+            val err = Api.push(
+                Cfg.getToken(requireContext()),
+                Cfg.getOwner(requireContext()),
+                Cfg.getRepo(requireContext()),
+                item
+            )
+            if (err == null) {
+                setStatus("✅ 已加入！到电视上重新打开 App，第一个就是它")
+                results.removeAllViews()
+            } else {
+                setStatus("加入失败：$err")
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        scope.cancel()
+        try { recorder.stop() } catch (e: Exception) {}
+    }
+}
