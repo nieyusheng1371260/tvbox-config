@@ -457,31 +457,39 @@ def cms_detail(cms, sid, timeout=8):
 
 
 def cms_score(c, name, hint):
-    s = 0
     n = c.get("vod_name") or ""
-    if n == name:
-        s += 10
-    elif name in n:
-        s += 5
     r = c.get("vod_remarks") or ""
+    s = 0.0
+    if n == name:
+        s += 30
+    elif name in n:
+        s += 10
+        s -= min(8.0, len(n) - len(name))  # 名字多余字越多越扣
+    else:
+        s -= 30
+    if "正片" in r:
+        s -= 5                            # 优先电视剧，不是电影
     if hint:
         if hint in r:
-            s += 8
+            s += 15
         if hint in n:
-            s += 4
+            s += 8
     if "集" in r:
-        s += 1
+        s += 3
+    m = re.search(r"(\d+)", n)
+    if m and name in n:
+        s -= int(m.group(1)) * 0.1         # 同名系列优先第 1 部
     return s
 
 
-def resolve_home_shows(home_path, cms_list, budget=90):
-    """构建期解析剧单：返回可直接展示的 Vod 列表（vod_id = cms|sid）。
+def resolve_home_shows(home_path, cms_list, budget=150, max_cms=8):
+    """构建期解析剧单：先在多个采集站里找最佳匹配，再取详情。
 
-    构建在 GitHub 云端跑，能稳定访问采集站；这样盒子打开首页只需拉一个静态文件，
-    不再依赖运行时访问采集站。
+    返回 [{vod_id: cms|sid, vod_name, vod_pic, ...}]，解析失败的标为 raw:。
     """
     data = load_json_file(home_path, {}) or {}
     out = []
+    report = []
     start = time.time()
     for item in data.get("list", []):
         name = item.get("name")
@@ -490,26 +498,26 @@ def resolve_home_shows(home_path, cms_list, budget=90):
         hint = item.get("hint") or ""
         found = None
         if time.time() - start < budget:
-            for cms in cms_list[:12]:
+            best, best_s, best_cms = None, -1e9, None
+            for cms in cms_list[:max_cms]:
                 try:
                     if item.get("vod_id"):
-                        d = cms_detail(cms, item["vod_id"])
-                        if d:
-                            found = (cms, d)
-                            break
-                        continue
-                    best, bs = None, 0
-                    for c in cms_search(cms, name)[:10]:
-                        sc = cms_score(c, name, hint)
-                        if sc > bs:
-                            bs, best = sc, c
-                    if best:
-                        d = cms_detail(cms, best.get("vod_id"))
-                        if d:
-                            found = (cms, d)
-                            break
+                        cands = [{"vod_id": item["vod_id"], "vod_name": name, "vod_remarks": hint}]
+                    else:
+                        cands = cms_search(cms, name)[:10]
                 except Exception:
                     continue
+                for c in cands:
+                    sc = cms_score(c, name, hint)
+                    if sc > best_s:
+                        best_s, best, best_cms = sc, c, cms
+            if best:
+                try:
+                    d = cms_detail(best_cms, best.get("vod_id"))
+                    if d:
+                        found = (best_cms, d)
+                except Exception:
+                    found = None
         if found:
             cms, v = found
             out.append({
@@ -523,6 +531,7 @@ def resolve_home_shows(home_path, cms_list, budget=90):
                 "vod_director": v.get("vod_director") or "",
                 "vod_content": re.sub("<[^>]+>", "", v.get("vod_content") or ""),
             })
+            report.append(f"- {name} -> {v.get('vod_name')}（{v.get('vod_remarks')}）")
         else:
             out.append({
                 "vod_id": "raw:" + name,
@@ -532,7 +541,8 @@ def resolve_home_shows(home_path, cms_list, budget=90):
                 "vod_play_from": "",
                 "vod_play_url": "",
             })
-    return out
+            report.append(f"- {name} -> ❌ 未匹配")
+    return out, report
 
 
 def make_config(psites, raw):
@@ -662,9 +672,11 @@ def main() -> int:
         log("[done] 发布 home.json")
 
     # 构建期解析剧单 -> 静态 home-data.json（盒子开首页只拉这一个文件）
-    shows = resolve_home_shows(ROOT / "home.json", cms)
+    shows, show_report = resolve_home_shows(ROOT / "home.json", cms)
     write_json(DIST / "home-data.json", {"list": shows})
     log(f"[done] home-data.json={len(shows)} 部剧")
+    for line in show_report:
+        log(f"[home] {line}")
 
     lines = [
         "# 构建结果",
