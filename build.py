@@ -482,7 +482,43 @@ def cms_score(c, name, hint):
     return s
 
 
-def resolve_home_shows(home_path, cms_list, budget=150, max_cms=8):
+def is_direct_url(url, timeout=10):
+    """判断播放地址是否能直接播（直链/龾8，而不是播放器网页）。"""
+    if not isinstance(url, str) or not url.startswith(("http://", "https://")):
+        return False
+    path = urlparse(url).path.lower()
+    if path.endswith((".m3u8", ".mp4", ".mkv", ".flv", ".ts", ".avi",
+                   ".mov", ".wmv", ".rmvb", ".m4v")):
+        return True
+    try:
+        req = Request(url, headers={"User-Agent": UA, "Range": "bytes=0-2048"})
+        with urlopen(req, timeout=timeout) as resp:
+            ct = (resp.headers.get("Content-Type") or "").lower()
+            body = resp.read(2048)
+            if "mpegurl" in ct or "video" in ct or body.startswith(b"#EXTM3U"):
+                return True
+    except Exception:
+        pass
+    return False
+
+
+def filter_play_lines(v):
+    """只保留能直接播的播放线路（过滤掉需要解析的播放器网页）。"""
+    frm = (v.get("vod_play_from") or "").split("$$$")
+    urls = (v.get("vod_play_url") or "").split("$$$")
+    keep_f, keep_u = [], []
+    for f, u in zip(frm, urls):
+        eps = [e for e in u.split("#") if e]
+        if not eps:
+            continue
+        first = eps[0].split("$")[-1]
+        if is_direct_url(first):
+            keep_f.append(f)
+            keep_u.append(u)
+    return keep_f, keep_u
+
+
+def resolve_home_shows(home_path, cms_list, budget=240, max_cms=8):
     """构建期解析剧单：先在多个采集站里找最佳匹配，再取详情。
 
     返回 [{vod_id: cms|sid, vod_name, vod_pic, ...}]，解析失败的标为 raw:。
@@ -520,6 +556,10 @@ def resolve_home_shows(home_path, cms_list, budget=150, max_cms=8):
                     found = None
         if found:
             cms, v = found
+            frm, urls = filter_play_lines(v)
+            if not frm:
+                report.append(f"- {name} -> ⚠️ 无直连播放源，已剔除")
+                continue
             out.append({
                 "vod_id": cms + "|" + str(v.get("vod_id")),
                 "vod_name": v.get("vod_name") or name,
@@ -530,8 +570,10 @@ def resolve_home_shows(home_path, cms_list, budget=150, max_cms=8):
                 "vod_actor": v.get("vod_actor") or "",
                 "vod_director": v.get("vod_director") or "",
                 "vod_content": re.sub("<[^>]+>", "", v.get("vod_content") or ""),
+                "vod_play_from": "$$$".join(frm),
+                "vod_play_url": "$$$".join(urls),
             })
-            report.append(f"- {name} -> {v.get('vod_name')}（{v.get('vod_remarks')}）")
+            report.append(f"- {name} -> {v.get('vod_name')}（{v.get('vod_remarks')}）直连源 {len(frm)} 条")
         else:
             out.append({
                 "vod_id": "raw:" + name,
