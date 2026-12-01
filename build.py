@@ -18,6 +18,7 @@
 """
 from __future__ import annotations
 
+import base64
 import json
 import re
 import ssl
@@ -213,6 +214,26 @@ def site_key(site: dict) -> str:
 
 def empty_raw():
     return {"sites": [], "parses": [], "rules": [], "flags": {}, "doh": {}, "ads": []}
+
+
+# 语音配置混淆：密钥发布到 Pages 前自动“加密”（XOR + Base64），App 端解密
+_CFG_SALT = "vf-salt-7f3a9c1e5b2d48a6c3e1"
+
+
+def obfuscate(text):
+    data = (text or "").encode("utf-8")
+    salt = _CFG_SALT.encode("utf-8")
+    out = bytes(b ^ salt[i % len(salt)] for i, b in enumerate(data))
+    return "ENC:" + base64.b64encode(out).decode("ascii")
+
+
+def deobfuscate(text):
+    if not text or not text.startswith("ENC:"):
+        return text
+    raw = base64.b64decode(text[4:])
+    salt = _CFG_SALT.encode("utf-8")
+    out = bytes(b ^ salt[i % len(salt)] for i, b in enumerate(raw))
+    return out.decode("utf-8", "ignore")
 
 
 def collect(upstreams):
@@ -769,11 +790,18 @@ def main() -> int:
         (DIST / "voice.html").write_text(vh.read_text(encoding="utf-8"), encoding="utf-8")
         log("[done] 发布 voice.html")
 
-    # 语音 APK 用的远程配置（换 key 只改这个文件）
+    # 语音 APK 用的远程配置（发布前把 key 自动“加密”，App 端解密）
     vc = ROOT / "voice-config.json"
     if vc.exists():
-        (DIST / "voice-config.json").write_text(vc.read_text(encoding="utf-8"), encoding="utf-8")
-        log("[done] 发布 voice-config.json")
+        try:
+            raw_cfg = json.loads(vc.read_text(encoding="utf-8"))
+            for k in ("qkey", "gtoken"):
+                if raw_cfg.get(k):
+                    raw_cfg[k] = obfuscate(raw_cfg[k])
+            write_json(DIST / "cfg-x7k9m2q8.json", raw_cfg)
+            log("[done] 发布 cfg-x7k9m2q8.json（key 已加密）")
+        except Exception as exc:
+            log(f"[warn] voice-config 发布失败: {exc}")
 
     # 构建期解析剧单 -> 静态 home-data.json（盒子开首页只拉这一个文件）
     shows, show_report = resolve_home_shows(ROOT / "home.json", cms)
