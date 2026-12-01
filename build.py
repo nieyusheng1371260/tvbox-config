@@ -769,6 +769,12 @@ def main() -> int:
         (DIST / "voice.html").write_text(vh.read_text(encoding="utf-8"), encoding="utf-8")
         log("[done] 发布 voice.html")
 
+    # 语音 APK 用的远程配置（换 key 只改这个文件）
+    vc = ROOT / "voice-config.json"
+    if vc.exists():
+        (DIST / "voice-config.json").write_text(vc.read_text(encoding="utf-8"), encoding="utf-8")
+        log("[done] 发布 voice-config.json")
+
     # 构建期解析剧单 -> 静态 home-data.json（盒子开首页只拉这一个文件）
     shows, show_report = resolve_home_shows(ROOT / "home.json", cms)
     write_json(DIST / "home-data.json", {"list": shows})
