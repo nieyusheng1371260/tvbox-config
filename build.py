@@ -542,7 +542,11 @@ def resolve_home_shows(home_path, cms_list, budget=240, max_cms=8):
         found = None
         if time.time() - start < budget:
             best, best_s, best_cms = None, -1e9, None
-            for cms in cms_list[:max_cms]:
+            # 指定了 cms（语音推送的剧）优先用指定站
+            cms_iter = list(cms_list)
+            if item.get("cms") and item["cms"] not in cms_iter:
+                cms_iter = [item["cms"]] + cms_iter
+            for cms in cms_iter[:max_cms]:
                 try:
                     if item.get("vod_id"):
                         cands = [{"vod_id": item["vod_id"], "vod_name": name, "vod_remarks": hint}]
