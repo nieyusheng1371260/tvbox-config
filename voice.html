@@ -37,7 +37,9 @@
   .card .tip { font-size: 16px; color: #1a73e8; margin-top: 8px; }
   .setup { margin-top: 26px; font-size: 16px; color: #666; }
   .setup input { width: 100%; font-size: 16px; padding: 8px; margin-top: 6px; }
-  .hidden { display: none; }
+  .textrow { margin-top: 18px; display: flex; gap: 8px; }
+  .textrow input { flex: 1; font-size: 20px; padding: 12px; border: 1px solid #ccc; border-radius: 10px; }
+  .textrow button { font-size: 20px; padding: 12px 16px; border: 0; border-radius: 10px; background: #1a73e8; color: #fff; }
 </style>
 </head>
 <body>
@@ -46,6 +48,11 @@
 
   <div id="status">点下面按钮，然后说话</div>
   <button id="mic">🎤 按住说话</button>
+
+  <div class="textrow">
+    <input id="textInput" placeholder="也可以直接打剧名…">
+    <button id="textBtn">找</button>
+  </div>
 
   <div id="cards" class="cards"></div>
 
@@ -60,19 +67,10 @@
   var micBtn = document.getElementById('mic');
   var cardsEl = document.getElementById('cards');
   var workerInput = document.getElementById('worker');
-
-  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  var rec = null;
-  if (SR) {
-    rec = new SR();
-    rec.lang = 'zh-CN';
-    rec.continuous = false;
-    rec.interimResults = false;
-    rec.maxAlternatives = 1;
-  }
+  var textInput = document.getElementById('textInput');
+  var textBtn = document.getElementById('textBtn');
 
   function setStatus(t) { statusEl.textContent = t; }
-
   function getWorker() { return (localStorage.getItem('worker') || '').trim(); }
   function setWorker(v) { localStorage.setItem('worker', v); workerInput.value = v; }
   workerInput.value = getWorker();
@@ -87,12 +85,104 @@
     });
   }
 
+  // ---------- 录音（16kHz 单声道 WAV，千问可直接吃）----------
+  var rec = null;
+
+  function resample(samples, fromRate, toRate) {
+    if (fromRate === toRate) return samples;
+    var ratio = fromRate / toRate;
+    var out = new Float32Array(Math.floor(samples.length / ratio));
+    for (var i = 0; i < out.length; i++) {
+      var pos = i * ratio, idx = Math.floor(pos), frac = pos - idx;
+      var a = samples[idx] || 0, b = samples[idx + 1] || 0;
+      out[i] = a + (b - a) * frac;
+    }
+    return out;
+  }
+
+  function encodeWAV(samples, sampleRate) {
+    var buffer = new ArrayBuffer(44 + samples.length * 2);
+    var view = new DataView(buffer);
+    function ws(off, s) { for (var i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); }
+    ws(0, 'RIFF'); view.setUint32(4, 36 + samples.length * 2, true); ws(8, 'WAVE');
+    ws(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+    view.setUint32(24, sampleRate, true); view.setUint32(28, sampleRate * 2, true);
+    view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+    ws(36, 'data'); view.setUint32(40, samples.length * 2, true);
+    var off = 44;
+    for (var i = 0; i < samples.length; i++, off += 2) {
+      var s = Math.max(-1, Math.min(1, samples[i]));
+      view.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+    }
+    return new Blob([view], { type: 'audio/wav' });
+  }
+
+  function blobToB64(blob) {
+    return new Promise(function (resolve, reject) {
+      var fr = new FileReader();
+      fr.onload = function () { resolve(String(fr.result).split(',')[1]); };
+      fr.onerror = reject;
+      fr.readAsDataURL(blob);
+    });
+  }
+
+  function startRec() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setStatus('这个浏览器不支持录音，可在下面直接打剧名');
+      return Promise.reject(new Error('no mic'));
+    }
+    setStatus('请说话…');
+    return navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      var ctx = new AC();
+      var source = ctx.createMediaStreamSource(stream);
+      var processor = ctx.createScriptProcessor(4096, 1, 1);
+      var chunks = [];
+      processor.onaudioprocess = function (e) {
+        chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+      };
+      source.connect(processor); processor.connect(ctx.destination);
+      rec = { ctx: ctx, source: source, processor: processor, chunks: chunks, stream: stream };
+    });
+  }
+
+  function stopRec() {
+    return new Promise(function (resolve) {
+      if (!rec) { resolve(null); return; }
+      var r = rec; rec = null;
+      try { r.processor.onaudioprocess = null; } catch (e) {}
+      try { r.source.disconnect(); r.processor.disconnect(); } catch (e) {}
+      r.stream.getTracks().forEach(function (t) { t.stop(); });
+      setTimeout(function () {
+        var len = 0; for (var i = 0; i < r.chunks.length; i++) len += r.chunks[i].length;
+        var all = new Float32Array(len), off = 0;
+        for (var j = 0; j < r.chunks.length; j++) { all.set(r.chunks[j], off); off += r.chunks[j].length; }
+        var rs = resample(all, r.ctx.sampleRate, 16000);
+        var blob = encodeWAV(rs, 16000);
+        try { r.ctx.close(); } catch (e) {}
+        resolve(blob);
+      }, 120);
+    });
+  }
+
+  function voiceFind() {
+    if (!getWorker()) { setStatus('先填一下 Worker 地址'); workerInput.focus(); return; }
+    cardsEl.innerHTML = '';
+    startRec().then(function () {
+      // 用户松开时会走 stopRec
+    }).catch(function (e) { setStatus('打不开麦克风：' + e.message); });
+  }
+
+  function doSearchByText(text) {
+    setStatus('正在找《' + text + '》…');
+    api('/search?wd=' + encodeURIComponent(text)).then(showCards).catch(function (e) {
+      setStatus('搜索失败：' + e.message);
+    });
+  }
+
   function showCards(list) {
     cardsEl.innerHTML = '';
-    if (!list || !list.length) {
-      setStatus('没找到这个剧，换个说法再试一次');
-      return;
-    }
+    if (!list || !list.length) { setStatus('没找到，换个说法或直接打剧名'); return; }
     setStatus('找到 ' + list.length + ' 个，点一下就能上看');
     list.forEach(function (item) {
       var div = document.createElement('div');
@@ -114,8 +204,7 @@
   function push(item) {
     setStatus('正在加入首页…');
     api('/push', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(item)
     }).then(function () {
       setStatus('✅ 已加入！到电视上重新打开 App，第一个就是它');
@@ -123,43 +212,52 @@
     }).catch(function (e) { setStatus('加入失败：' + e.message); });
   }
 
-  function parseAndSearch(text) {
-    setStatus('正在听懂你说的话…');
-    api('/parse?text=' + encodeURIComponent(text)).then(function (p) {
+  function uploadAndParse(blob) {
+    setStatus('正在上传…');
+    blobToB64(blob).then(function (b64) {
+      setStatus('正在让千问听懂你说的话…');
+      return api('/asr', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ audio: b64, format: 'wav' })
+      });
+    }).then(function (p) {
       if (!p || !p.name) { setStatus('没听出来，再说一次吧'); return; }
       setStatus('正在找《' + p.name + '》…');
-      return api('/search?wd=' + encodeURIComponent(p.name))
-        .then(showCards)
-        .catch(function (e) { setStatus('搜索失败：' + e.message); });
-    }).catch(function (e) { setStatus('解析失败：' + e.message); });
+      return api('/search?wd=' + encodeURIComponent(p.name)).then(showCards);
+    }).catch(function (e) { setStatus('识别失败：' + e.message); });
   }
 
-  function startListen() {
-    if (!rec) { setStatus('这个浏览器不支持语音，请用 Chrome 打开'); return; }
-    if (!getWorker()) { setStatus('先填一下 Worker 地址'); workerInput.focus(); return; }
-    cardsEl.innerHTML = '';
-    setStatus('请说话…');
-    try { rec.start(); } catch (e) {}
+  var pressing = false;
+  function onDown(e) {
+    if (e) e.preventDefault();
+    if (pressing) return;
+    pressing = true;
+    voiceFind();
   }
-  function stopListen() {
-    if (rec) { try { rec.stop(); } catch (e) {} }
+  function onUp(e) {
+    if (e) e.preventDefault();
+    if (!pressing) return;
+    pressing = false;
+    setStatus('识别中…');
+    stopRec().then(function (blob) {
+      if (blob && blob.size > 1000) uploadAndParse(blob);
+      else setStatus('没录到声音，再试一次');
+    });
   }
 
-  rec && (rec.onresult = function (e) {
-    var text = e.results[0][0].transcript;
-    setStatus('你说的是：' + text);
-    parseAndSearch(text);
+  micBtn.addEventListener('touchstart', onDown, { passive: false });
+  micBtn.addEventListener('touchend', onUp, { passive: false });
+  micBtn.addEventListener('mousedown', onDown);
+  micBtn.addEventListener('mouseup', onUp);
+  micBtn.addEventListener('mouseleave', onUp);
+
+  textBtn.addEventListener('click', function () {
+    var t = textInput.value.trim();
+    if (t) doSearchByText(t);
   });
-  rec && (rec.onerror = function (e) {
-    setStatus('听不清（' + (e.error || '错误') + '），再试一次');
+  textInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { var t = textInput.value.trim(); if (t) doSearchByText(t); }
   });
-  rec && (rec.onend = function () {});
-
-  micBtn.addEventListener('touchstart', function (e) { e.preventDefault(); startListen(); }, { passive: false });
-  micBtn.addEventListener('touchend', function (e) { e.preventDefault(); stopListen(); }, { passive: false });
-  micBtn.addEventListener('mousedown', startListen);
-  micBtn.addEventListener('mouseup', stopListen);
-  micBtn.addEventListener('mouseleave', stopListen);
 })();
 </script>
 </body>
