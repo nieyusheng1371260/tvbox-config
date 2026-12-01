@@ -407,11 +407,11 @@ def dedup_by_api(sites):
     return out
 
 
-def build_cms_list(sites, profiles):
+def build_cms_list(sites, common, profiles):
     """生成首页源用的采集站列表。
 
     只挑标准的苹果 CMS 接口（路径以 api.php/provide/vod 结尾，支持 ?wd= / ?ac=detail），
-    优先老人版里在用的（盒子已证明能看的），最多 40 个。
+    优先 home_cms_prefer 里的大牌高清源，其次老人版里在用的，最多 40 个。
     """
     lite_hosts = set()
     lite_profile = profiles.get("lite") or {}
@@ -419,6 +419,7 @@ def build_cms_list(sites, profiles):
         api = s.get("api") or ""
         if api.startswith(("http://", "https://")):
             lite_hosts.add(urlparse(api).netloc)
+    prefer = [p.lower() for p in (common.get("home_cms_prefer") or []) if p]
 
     seen = set()
     ordered = []
@@ -435,7 +436,13 @@ def build_cms_list(sites, profiles):
         if not host or host in seen:
             return
         seen.add(host)
-        ordered.append((0 if host in lite_hosts else 1, api))
+        if any(p in host for p in prefer):
+            rank = 0
+        elif host in lite_hosts:
+            rank = 1
+        else:
+            rank = 2
+        ordered.append((rank, api))
 
     for s in sites:
         add(s)
@@ -701,7 +708,7 @@ def main() -> int:
         write_json(DIST / "config.json", make_config(results["self"], raw))
 
     # 首页源：把采集站列表内嵌进 home.js 再发布（减少 App 运行时的网络请求）
-    cms = build_cms_list(sites_g, profiles)
+    cms = build_cms_list(sites_g, common, profiles)
     src = ROOT / "home.js"
     if src.exists():
         js = src.read_text(encoding="utf-8").replace(
