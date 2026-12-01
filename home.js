@@ -1,10 +1,12 @@
 // 经典老剧首页源（FongMiTV / TVBox 的 QuickJS 爬虫）
-// 剧名列表：home.json（可手动改，换一批剧）
-// 采集站列表：home-cms.json（构建时自动生成，用盒子能看的源）
+// 首选 home-data.json：构建期已把剧单解析好，盒子打开首页只需拉这一个文件，
+// 不再依赖运行时访问采集站。失败时回退到 home.json + 运行时解析。
 import {Spider} from 'catvod';
 
-const HOME_JSON = 'https://zxlik.github.io/tvbox-config/home.json';
-// 采集站列表：构建时生成并内嵌（也可在 home.json 里用 cms 覆盖）
+const BASE = 'https://zxlik.github.io/tvbox-config/';
+const HOME_DATA = BASE + 'home-data.json';
+const HOME_JSON = BASE + 'home.json';
+// 采集站列表：构建时生成并内嵌（仅回退路径使用）
 const BUILTIN_CMS = /*__CMS__*/[];
 
 export default class ClassicSpider extends Spider {
@@ -14,11 +16,16 @@ export default class ClassicSpider extends Spider {
     }
 
     async homeVideoContent() {
+        // 1) 优先用构建期解析好的静态数据
+        try {
+            const data = await this.net.json(HOME_DATA + '?t=' + Date.now());
+            if (data && Array.isArray(data.list) && data.list.length) return {list: data.list};
+        } catch (e) {}
+        // 2) 回退：运行时解析
         try {
             const cfg = await this.getConfig();
             const items = cfg.list || [];
             const list = await this.net.map(items, (it) => this.resolve(it, cfg), 8);
-            // 取片失败也显示剧名，避免整片空白、方便定位问题
             return {list: list.map((v, i) => v || this.rawVod(items[i]))};
         } catch (e) {
             return {list: []};
@@ -32,14 +39,24 @@ export default class ClassicSpider extends Spider {
 
     async detailContent(ids) {
         try {
-            const cfg = await this.getConfig();
-            const parts = String(ids[0] || '').split('|');
-            const ci = parseInt(parts[0], 10) || 0;
-            const id = parts.slice(1).join('|');
-            const cms = (cfg.cms || [])[ci];
-            if (!cms || !id) return {list: []};
-            const v = await this.fetchDetail(cms, id);
-            return {list: v ? [v] : []};
+            const token = String(ids[0] || '');
+            if (token.startsWith('raw:')) return {list: []};
+            let cms = '', sid = '';
+            const bar = token.indexOf('|');
+            if (bar > 0 && token.slice(0, bar).startsWith('http')) {
+                cms = token.slice(0, bar);
+                sid = token.slice(bar + 1);
+            } else {
+                // 兼容旧格式 ci|id
+                const cfg = await this.getConfig();
+                const parts = token.split('|');
+                const ci = parseInt(parts[0], 10) || 0;
+                cms = (cfg.cms || [])[ci] || '';
+                sid = parts.slice(1).join('|');
+            }
+            if (!cms || !sid) return {list: []};
+            const v = await this.fetchDetail(cms, sid);
+            return {list: v ? [this.toVod(v, cms, sid)] : []};
         } catch (e) {
             return {list: []};
         }
@@ -51,7 +68,7 @@ export default class ClassicSpider extends Spider {
             const cms = (cfg.cms || [])[0];
             if (!cms) return {list: []};
             const res = await this.net.json(cms + '?wd=' + encodeURIComponent(key));
-            const list = (res.list || []).map((v) => this.toVod(v, 0, v.vod_id));
+            const list = (res.list || []).map((v) => this.toVod(v, cms, v.vod_id));
             return {list};
         } catch (e) {
             return {list: []};
@@ -65,7 +82,6 @@ export default class ClassicSpider extends Spider {
     // ---------------- 内部 ----------------
 
     async getConfig() {
-        // 加时间戳防止 CDN 缓存，保证改完文件、重开 App 就能看到
         const t = Date.now();
         const cfg = await this.net.json(HOME_JSON + '?t=' + t);
         let cms = Array.isArray(cfg.cms) && cfg.cms.length ? cfg.cms : BUILTIN_CMS;
@@ -96,7 +112,7 @@ export default class ClassicSpider extends Spider {
                 } else {
                     v = await this.searchBest(cms, item);
                 }
-                if (v) return this.toVod(v, ci, v.vod_id);
+                if (v) return this.toVod(v, cms, v.vod_id);
             } catch (e) {}
         }
         return null;
@@ -134,9 +150,9 @@ export default class ClassicSpider extends Spider {
         return v || null;
     }
 
-    toVod(v, ci, id) {
+    toVod(v, cms, id) {
         return {
-            vod_id: ci + '|' + id,
+            vod_id: cms + '|' + id,
             vod_name: v.vod_name || '',
             vod_pic: v.vod_pic || '',
             vod_remarks: v.vod_remarks || '',
