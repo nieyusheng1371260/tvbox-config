@@ -1,8 +1,11 @@
 // 经典老剧首页源（FongMiTV / TVBox 的 QuickJS 爬虫）
-// 首页内容来自 home.json，改 home.json 即可换一批剧，盒子重新打开 App 就会更新。
+// 剧名列表：home.json（可手动改，换一批剧）
+// 采集站列表：home-cms.json（构建时自动生成，用盒子能看的源）
 import {Spider} from 'catvod';
 
 const HOME_JSON = 'https://zxlik.github.io/tvbox-config/home.json';
+const HOME_CMS = 'https://zxlik.github.io/tvbox-config/home-cms.json';
+const FALLBACK_CMS = ['https://360zy.com/api.php/provide/vod/'];
 
 export default class ClassicSpider extends Spider {
 
@@ -14,9 +17,9 @@ export default class ClassicSpider extends Spider {
         try {
             const cfg = await this.getConfig();
             const items = cfg.list || [];
-            // 并发解析，保留顺序
             const list = await this.net.map(items, (it) => this.resolve(it, cfg), 8);
-            return {list: list.filter(Boolean)};
+            // 取片失败也显示剧名，避免整片空白、方便定位问题
+            return {list: list.map((v, i) => v || this.rawVod(items[i]))};
         } catch (e) {
             return {list: []};
         }
@@ -62,8 +65,30 @@ export default class ClassicSpider extends Spider {
     // ---------------- 内部 ----------------
 
     async getConfig() {
-        // 加时间戳防止 CDN 缓存，保证改完 home.json 重开 App 就能看到
-        return await this.net.json(HOME_JSON + '?t=' + Date.now());
+        // 加时间戳防止 CDN 缓存，保证改完文件、重开 App 就能看到
+        const t = Date.now();
+        const cfg = await this.net.json(HOME_JSON + '?t=' + t);
+        let cms = Array.isArray(cfg.cms) ? cfg.cms : [];
+        if (cms.length === 0) {
+            try {
+                const c = await this.net.json(HOME_CMS + '?t=' + t);
+                if (Array.isArray(c.cms)) cms = c.cms;
+            } catch (e) {}
+        }
+        if (cms.length === 0) cms = FALLBACK_CMS;
+        cfg.cms = cms;
+        return cfg;
+    }
+
+    rawVod(item) {
+        return {
+            vod_id: 'raw:' + (item.name || ''),
+            vod_name: item.name || '',
+            vod_pic: '',
+            vod_remarks: '取片中失败，稍后再试',
+            vod_play_from: '',
+            vod_play_url: ''
+        };
     }
 
     async resolve(item, cfg) {
