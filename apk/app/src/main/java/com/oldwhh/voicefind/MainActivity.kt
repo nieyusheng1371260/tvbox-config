@@ -78,16 +78,29 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun deobfuscate(s: String): String {
+        if (!s.startsWith("ENC:")) return s
+        return try {
+            val salt = "vf-salt-7f3a9c1e5b2d48a6c3e1".toByteArray(Charsets.UTF_8)
+            val data = android.util.Base64.decode(s.substring(4), android.util.Base64.DEFAULT)
+            val out = ByteArray(data.size)
+            for (i in data.indices) {
+                out[i] = ((data[i].toInt() and 0xff) xor (salt[i % salt.size].toInt() and 0xff)).toByte()
+            }
+            String(out, Charsets.UTF_8)
+        } catch (e: Exception) { s }
+    }
+
     /**
-     * 从仓库的 voice-config.json 拉取最新配置（远程为准）。
-     * 换 key 时只需在 GitHub 网页改那个文件，老人不用做任何事。
+     * 从仓库拉取最新配置（远程为准）。换 key 时只需在 GitHub 改 voice-config.json（填明文），
+     * 构建发布时会自动加密，App 自动解密。老人不用做任何事。
      */
     private fun loadRemoteConfig() {
         scope.launch {
             try {
                 val txt = withContext(Dispatchers.IO) {
                     val req = Request.Builder()
-                        .url("https://zxlik.github.io/tvbox-config/voice-config.json?t=" + System.currentTimeMillis())
+                        .url("https://zxlik.github.io/tvbox-config/cfg-x7k9m2q8.json?t=" + System.currentTimeMillis())
                         .addHeader("User-Agent", "Mozilla/5.0")
                         .build()
                     okhttp3.OkHttpClient().newCall(req).execute().use { it.body?.string() }
@@ -95,10 +108,12 @@ class MainActivity : AppCompatActivity() {
                 val o = org.json.JSONObject(txt ?: "{}")
                 val e = prefs.edit()
                 if (o.optString("qkey").isNotEmpty()) {
-                    qkey.setText(o.getString("qkey")); e.putString("qkey", o.getString("qkey"))
+                    val v = deobfuscate(o.getString("qkey"))
+                    qkey.setText(v); e.putString("qkey", v)
                 }
                 if (o.optString("gtoken").isNotEmpty()) {
-                    gtoken.setText(o.getString("gtoken")); e.putString("gtoken", o.getString("gtoken"))
+                    val v = deobfuscate(o.getString("gtoken"))
+                    gtoken.setText(v); e.putString("gtoken", v)
                 }
                 if (o.optString("owner").isNotEmpty()) {
                     owner.setText(o.getString("owner")); e.putString("owner", o.getString("owner"))
