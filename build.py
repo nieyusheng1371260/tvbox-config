@@ -529,18 +529,22 @@ def build_voice_index(cms_list, limit=1500):
     """从采集站抓剧单，生成手机语音搜剧用的本地索引（静态 JSON，网页本地搜）。"""
     seen = set()
     out = []
-    for cms in cms_list[:2]:
-        for page in range(1, 21):
-            if len(out) >= limit:
+    for cms in cms_list[:5]:
+        fails = 0
+        for page in range(1, 16):
+            if len(out) >= limit or fails >= 3:
                 break
             try:
                 url = cms + "?ac=list&page=" + str(page)
-                data = json.loads(fetch(url, timeout=10, retries=1).decode("utf-8", "ignore"))
+                data = json.loads(fetch(url, timeout=12, retries=2).decode("utf-8", "ignore"))
             except Exception:
-                break
+                fails += 1
+                continue
             lst = data.get("list") or []
             if not lst:
-                break
+                fails += 1
+                continue
+            fails = 0
             for v in lst:
                 name = v.get("vod_name") or ""
                 sid = str(v.get("vod_id") or "")
