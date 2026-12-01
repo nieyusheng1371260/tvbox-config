@@ -6,48 +6,40 @@
 <title>语音找剧</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  body {
-    margin: 0; padding: 24px 18px 40px; background: #f4f6f8; color: #111;
-    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
-    font-size: 22px; line-height: 1.5;
-  }
+  body { margin: 0; padding: 24px 18px 40px; background: #f4f6f8; color: #111;
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; font-size: 22px; line-height: 1.5; }
   h1 { font-size: 30px; text-align: center; margin: 8px 0 4px; }
   .sub { text-align: center; color: #666; font-size: 18px; margin-bottom: 22px; }
-  #status {
-    background: #fff; border-radius: 14px; padding: 18px; min-height: 76px;
-    box-shadow: 0 1px 4px rgba(0,0,0,.08); margin-bottom: 22px; font-size: 22px;
-  }
-  #mic {
-    display: block; width: 100%; padding: 30px 0; font-size: 30px; font-weight: 700;
+  #status { background: #fff; border-radius: 14px; padding: 18px; min-height: 76px;
+    box-shadow: 0 1px 4px rgba(0,0,0,.08); margin-bottom: 22px; font-size: 22px; }
+  #mic { display: block; width: 100%; padding: 30px 0; font-size: 30px; font-weight: 700;
     color: #fff; background: #1a73e8; border: 0; border-radius: 18px; cursor: pointer;
-    box-shadow: 0 4px 14px rgba(26,115,232,.35); touch-action: none; user-select: none;
-  }
+    box-shadow: 0 4px 14px rgba(26,115,232,.35); touch-action: none; user-select: none; }
   #mic:active { background: #1558b0; }
-  #mic:disabled { background: #9bb8dd; box-shadow: none; }
   .cards { display: flex; flex-direction: column; gap: 14px; }
-  .card {
-    display: flex; gap: 14px; background: #fff; border-radius: 14px; padding: 12px;
-    box-shadow: 0 1px 4px rgba(0,0,0,.08); cursor: pointer; align-items: center;
-    border: 3px solid transparent;
-  }
+  .card { display: flex; gap: 14px; background: #fff; border-radius: 14px; padding: 12px;
+    box-shadow: 0 1px 4px rgba(0,0,0,.08); cursor: pointer; align-items: center; border: 3px solid transparent; }
   .card:active { border-color: #1a73e8; }
   .card img { width: 96px; height: 132px; object-fit: cover; border-radius: 8px; background: #eee; flex: none; }
   .card .nm { font-size: 24px; font-weight: 700; }
   .card .rm { font-size: 17px; color: #666; margin-top: 6px; }
   .card .tip { font-size: 16px; color: #1a73e8; margin-top: 8px; }
-  .setup { margin-top: 26px; font-size: 16px; color: #666; }
-  .setup input { width: 100%; font-size: 16px; padding: 8px; margin-top: 6px; }
   .textrow { margin-top: 18px; display: flex; gap: 8px; }
   .textrow input { flex: 1; font-size: 20px; padding: 12px; border: 1px solid #ccc; border-radius: 10px; }
   .textrow button { font-size: 20px; padding: 12px 16px; border: 0; border-radius: 10px; background: #1a73e8; color: #fff; }
+  details { margin-top: 26px; font-size: 16px; color: #555; background: #fff; border-radius: 12px; padding: 12px; }
+  details summary { font-size: 18px; color: #333; }
+  details label { display: block; margin-top: 10px; color: #333; }
+  details input { width: 100%; font-size: 15px; padding: 8px; margin-top: 4px; border: 1px solid #ccc; border-radius: 8px; }
+  .warn { color: #c0392b; font-size: 14px; margin-top: 8px; }
 </style>
 </head>
 <body>
   <h1>语音找剧</h1>
   <div class="sub">按住蓝色按钮，说出你想看的电视剧或电影</div>
 
-  <div id="status">点下面按钮，然后说话</div>
-  <button id="mic">🎤 按住说话</button>
+  <div id="status">正在准备…</div>
+  <button id="mic" disabled>🎤 按住说话</button>
 
   <div class="textrow">
     <input id="textInput" placeholder="也可以直接打剧名…">
@@ -56,38 +48,44 @@
 
   <div id="cards" class="cards"></div>
 
-  <div class="setup">
-    Worker 地址：<input id="worker" type="url" placeholder="https://your-worker.workers.dev">
-    <div style="margin-top:6px">首次使用填一次，之后会记住。</div>
-  </div>
+  <details>
+    <summary>⚙️ 设置（首次使用）</summary>
+    <label>通义千问 API Key
+      <input id="qkey" type="password" placeholder="sk-...">
+    </label>
+    <label>GitHub Token（写 home.json 用）
+      <input id="gtoken" type="password" placeholder="ghp_...">
+    </label>
+    <label>GitHub 仓库（默认 zxlik/tvbox-config）
+      <input id="repo" placeholder="zxlik/tvbox-config">
+    </label>
+    <div class="warn">密钥只保存在这台手机上（浏览器本地），不会上传。换 key 直接改这里。</div>
+  </details>
 
 <script>
 (function () {
   var statusEl = document.getElementById('status');
   var micBtn = document.getElementById('mic');
   var cardsEl = document.getElementById('cards');
-  var workerInput = document.getElementById('worker');
-  var textInput = document.getElementById('textInput');
-  var textBtn = document.getElementById('textBtn');
+  var index = [];
 
   function setStatus(t) { statusEl.textContent = t; }
-  function getWorker() { return (localStorage.getItem('worker') || '').trim(); }
-  function setWorker(v) { localStorage.setItem('worker', v); workerInput.value = v; }
-  workerInput.value = getWorker();
-  workerInput.addEventListener('change', function () { setWorker(workerInput.value.trim()); });
+  function ls(k, d) { return localStorage.getItem(k) || d; }
+  function setLs(k, v) { localStorage.setItem(k, v); }
 
-  function api(path, opts) {
-    var base = getWorker().replace(/\/$/, '');
-    if (!base) throw new Error('请先填 Worker 地址');
-    return fetch(base + path, opts).then(function (r) {
-      if (!r.ok) throw new Error('网络错误 ' + r.status);
-      return r.json();
-    });
-  }
+  ['qkey', 'gtoken', 'repo'].forEach(function (id) {
+    var el = document.getElementById(id);
+    el.value = ls(id, id === 'repo' ? 'zxlik/tvbox-config' : '');
+    el.addEventListener('change', function () { setLs(id, el.value.trim()); });
+  });
 
-  // ---------- 录音（16kHz 单声道 WAV，千问可直接吃）----------
-  var rec = null;
+  // 载入本地索引
+  fetch('voice-index.json?t=' + Date.now())
+    .then(function (r) { return r.ok ? r.json() : { list: [] }; })
+    .then(function (d) { index = d.list || []; micBtn.disabled = false; setStatus('点下面按钮，然后说话'); })
+    .catch(function () { micBtn.disabled = false; setStatus('点下面按钮，然后说话（索引没加载到）'); });
 
+  // ---------- 录音（16kHz 单声道 WAV）----------
   function resample(samples, fromRate, toRate) {
     if (fromRate === toRate) return samples;
     var ratio = fromRate / toRate;
@@ -99,7 +97,6 @@
     }
     return out;
   }
-
   function encodeWAV(samples, sampleRate) {
     var buffer = new ArrayBuffer(44 + samples.length * 2);
     var view = new DataView(buffer);
@@ -116,20 +113,18 @@
     }
     return new Blob([view], { type: 'audio/wav' });
   }
-
   function blobToB64(blob) {
     return new Promise(function (resolve, reject) {
       var fr = new FileReader();
       fr.onload = function () { resolve(String(fr.result).split(',')[1]); };
-      fr.onerror = reject;
-      fr.readAsDataURL(blob);
+      fr.onerror = reject; fr.readAsDataURL(blob);
     });
   }
 
+  var rec = null;
   function startRec() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      setStatus('这个浏览器不支持录音，可在下面直接打剧名');
-      return Promise.reject(new Error('no mic'));
+      setStatus('这个浏览器不支持录音'); return Promise.reject(new Error('no mic'));
     }
     setStatus('请说话…');
     return navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
@@ -138,14 +133,11 @@
       var source = ctx.createMediaStreamSource(stream);
       var processor = ctx.createScriptProcessor(4096, 1, 1);
       var chunks = [];
-      processor.onaudioprocess = function (e) {
-        chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
-      };
+      processor.onaudioprocess = function (e) { chunks.push(new Float32Array(e.inputBuffer.getChannelData(0))); };
       source.connect(processor); processor.connect(ctx.destination);
       rec = { ctx: ctx, source: source, processor: processor, chunks: chunks, stream: stream };
     });
   }
-
   function stopRec() {
     return new Promise(function (resolve) {
       if (!rec) { resolve(null); return; }
@@ -157,106 +149,170 @@
         var len = 0; for (var i = 0; i < r.chunks.length; i++) len += r.chunks[i].length;
         var all = new Float32Array(len), off = 0;
         for (var j = 0; j < r.chunks.length; j++) { all.set(r.chunks[j], off); off += r.chunks[j].length; }
-        var rs = resample(all, r.ctx.sampleRate, 16000);
-        var blob = encodeWAV(rs, 16000);
+        var blob = encodeWAV(resample(all, r.ctx.sampleRate, 16000), 16000);
         try { r.ctx.close(); } catch (e) {}
         resolve(blob);
       }, 120);
     });
   }
 
-  function voiceFind() {
-    if (!getWorker()) { setStatus('先填一下 Worker 地址'); workerInput.focus(); return; }
-    cardsEl.innerHTML = '';
-    startRec().then(function () {
-      // 用户松开时会走 stopRec
-    }).catch(function (e) { setStatus('打不开麦克风：' + e.message); });
-  }
-
-  function doSearchByText(text) {
-    setStatus('正在找《' + text + '》…');
-    api('/search?wd=' + encodeURIComponent(text)).then(showCards).catch(function (e) {
-      setStatus('搜索失败：' + e.message);
+  // ---------- 千问：语音 → 剧名 ----------
+  function qwenVoiceToName(b64) {
+    var key = ls('qkey', '');
+    if (!key) throw new Error('先在设置里填通义千问 key');
+    return fetch('https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'qwen3.8-omni-flash',
+        input: { messages: [{ role: 'user', content: [
+          { type: 'input_audio', input_audio: { data: 'data:audio/wav;base64,' + b64, format: 'wav' } },
+          { type: 'text', text: '用户用语音说想看某部影视剧，可能说得含糊。请推断最可能的“剧名”，并给可选的“版本提示”（年份或集数）。只返回 JSON：{"name":"剧名","hint":"版本提示"}。' }
+        ] }] },
+        parameters: { modalities: ['text'] }
+      })
+    }).then(function (r) { return r.json(); }).then(function (out) {
+      var txt = (out.output && out.output.text) ||
+        (out.output && out.output.choices && out.output.choices[0] && out.output.choices[0].message
+          ? out.output.choices[0].message.content : '') || '';
+      var m = txt.match(/\{[\s\S]*\}/);
+      var obj = m ? JSON.parse(m[0]) : {};
+      return { name: obj.name || '', hint: obj.hint || '' };
     });
   }
 
-  function showCards(list) {
+  // ---------- 本地索引搜索 ----------
+  function searchLocal(name) {
+    if (!name) return [];
+    var q = name.toLowerCase();
+    var hits = [];
+    for (var i = 0; i < index.length; i++) {
+      var it = index[i];
+      var n = (it.name || '').toLowerCase();
+      if (n === q) hits.push({ s: 0, it: it });
+      else if (n.indexOf(q) === 0) hits.push({ s: 1, it: it });
+      else if (n.indexOf(q) > 0) hits.push({ s: 2, it: it });
+    }
+    hits.sort(function (a, b) { return a.s - b.s; });
+    var out = [], seen = {};
+    for (var j = 0; j < hits.length; j++) {
+      var key = hits[j].it.name;
+      if (seen[key]) continue; seen[key] = 1;
+      out.push(hits[j].it);
+      if (out.length >= 5) break;
+    }
+    return out;
+  }
+
+  function showCards(list, fallbackName) {
     cardsEl.innerHTML = '';
-    if (!list || !list.length) { setStatus('没找到，换个说法或直接打剧名'); return; }
+    if (!list || !list.length) {
+      if (fallbackName) {
+        list = [{ name: fallbackName, pic: '', remarks: '索引里没有，直接加进去（电视端会自己找）', cms: '', sid: '' }];
+      } else { setStatus('没找到，换个说法或直接打剧名'); return; }
+    }
     setStatus('找到 ' + list.length + ' 个，点一下就能上看');
     list.forEach(function (item) {
-      var div = document.createElement('div');
-      div.className = 'card';
-      var img = document.createElement('img');
-      img.src = item.pic || '';
-      img.onerror = function () { img.style.visibility = 'hidden'; };
+      var div = document.createElement('div'); div.className = 'card';
+      if (item.pic) {
+        var img = document.createElement('img'); img.src = item.pic;
+        img.onerror = function () { img.style.visibility = 'hidden'; };
+        div.appendChild(img);
+      }
       var box = document.createElement('div');
       var nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = item.name;
       var rm = document.createElement('div'); rm.className = 'rm'; rm.textContent = item.remarks || '';
       var tip = document.createElement('div'); tip.className = 'tip'; tip.textContent = '👆 点我，放到电视首页第一个';
       box.appendChild(nm); box.appendChild(rm); box.appendChild(tip);
-      div.appendChild(img); div.appendChild(box);
+      div.appendChild(box);
       div.addEventListener('click', function () { push(item); });
       cardsEl.appendChild(div);
     });
   }
 
+  // ---------- 写 home.json（GitHub 直连）----------
+  function ghHeaders(token, extra) {
+    return Object.assign({
+      'Authorization': 'Bearer ' + token,
+      'Accept': 'application/vnd.github+json',
+      'Content-Type': 'application/json',
+      'User-Agent': 'voice-find'
+    }, extra || {});
+  }
   function push(item) {
+    var token = ls('gtoken', '');
+    var repo = ls('repo', 'zxlik/tvbox-config') || 'zxlik/tvbox-config';
+    if (!token) { setStatus('先在设置里填 GitHub Token'); return; }
     setStatus('正在加入首页…');
-    api('/push', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(item)
-    }).then(function () {
+    var api = 'https://api.github.com/repos/' + repo + '/contents/home.json';
+    fetch(api, { headers: ghHeaders(token) }).then(function (r) {
+      if (r.status === 404) return { list: [], sha: null, content: null };
+      if (!r.ok) throw new Error('读取失败 ' + r.status);
+      return r.json();
+    }).then(function (cur) {
+      var content = { list: [] };
+      if (cur && cur.content) {
+        try { content = JSON.parse(decodeURIComponent(escape(atob(cur.content)))); } catch (e) {}
+      }
+      content.list = Array.isArray(content.list) ? content.list : [];
+      var sid = item.sid ? String(item.sid) : '';
+      content.list = content.list.filter(function (x) { return String(x.vod_id || '') !== sid; });
+      var row = { name: item.name, hint: item.hint || '' };
+      if (sid) { row.vod_id = sid; row.cms = item.cms || ''; }
+      content.list.unshift(row);
+      if (content.list.length > 30) content.list = content.list.slice(0, 30);
+      var body = {
+        message: 'voice push: ' + item.name,
+        content: btoa(unescape(encodeURIComponent(JSON.stringify(content, null, 2))))
+      };
+      if (cur && cur.sha) body.sha = cur.sha;
+      return fetch(api, { method: 'PUT', headers: ghHeaders(token), body: JSON.stringify(body) });
+    }).then(function (r) {
+      if (!r.ok) throw new Error('写入失败 ' + r.status);
       setStatus('✅ 已加入！到电视上重新打开 App，第一个就是它');
       cardsEl.innerHTML = '';
     }).catch(function (e) { setStatus('加入失败：' + e.message); });
   }
 
+  function doSearchByText(text) {
+    var list = searchLocal(text);
+    showCards(list, text);
+  }
+
   function uploadAndParse(blob) {
-    setStatus('正在上传…');
     blobToB64(blob).then(function (b64) {
       setStatus('正在让千问听懂你说的话…');
-      return api('/asr', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ audio: b64, format: 'wav' })
-      });
+      return qwenVoiceToName(b64);
     }).then(function (p) {
       if (!p || !p.name) { setStatus('没听出来，再说一次吧'); return; }
       setStatus('正在找《' + p.name + '》…');
-      return api('/search?wd=' + encodeURIComponent(p.name)).then(showCards);
+      var list = searchLocal(p.name);
+      showCards(list, p.name);
     }).catch(function (e) { setStatus('识别失败：' + e.message); });
   }
 
   var pressing = false;
-  function onDown(e) {
-    if (e) e.preventDefault();
-    if (pressing) return;
-    pressing = true;
-    voiceFind();
-  }
+  function onDown(e) { if (e) e.preventDefault(); if (pressing) return; pressing = true; startRec().catch(function (e) { setStatus('打不开麦克风：' + e.message); }); }
   function onUp(e) {
-    if (e) e.preventDefault();
-    if (!pressing) return;
-    pressing = false;
+    if (e) e.preventDefault(); if (!pressing) return; pressing = false;
     setStatus('识别中…');
     stopRec().then(function (blob) {
       if (blob && blob.size > 1000) uploadAndParse(blob);
       else setStatus('没录到声音，再试一次');
     });
   }
-
   micBtn.addEventListener('touchstart', onDown, { passive: false });
   micBtn.addEventListener('touchend', onUp, { passive: false });
   micBtn.addEventListener('mousedown', onDown);
   micBtn.addEventListener('mouseup', onUp);
   micBtn.addEventListener('mouseleave', onUp);
 
-  textBtn.addEventListener('click', function () {
-    var t = textInput.value.trim();
+  document.getElementById('textBtn').addEventListener('click', function () {
+    var t = document.getElementById('textInput').value.trim();
     if (t) doSearchByText(t);
   });
-  textInput.addEventListener('keydown', function (e) {
-    if (e.key === 'Enter') { var t = textInput.value.trim(); if (t) doSearchByText(t); }
+  document.getElementById('textInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { var t = e.target.value.trim(); if (t) doSearchByText(t); }
   });
 })();
 </script>
