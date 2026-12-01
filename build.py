@@ -407,6 +407,42 @@ def dedup_by_api(sites):
     return out
 
 
+def build_cms_list(sites, profiles):
+    """生成首页源用的采集站列表。
+
+    只挑标准的苹果 CMS 接口（路径以 api.php/provide/vod 结尾，支持 ?wd= / ?ac=detail），
+    优先老人版里在用的（盒子已证明能看的），最多 40 个。
+    """
+    lite_hosts = set()
+    lite_profile = profiles.get("lite") or {}
+    for s in apply_profile(sites, lite_profile):
+        api = s.get("api") or ""
+        if api.startswith(("http://", "https://")):
+            lite_hosts.add(urlparse(api).netloc)
+
+    seen = set()
+    ordered = []
+
+    def add(s):
+        api = (s.get("api") or "").split("?")[0].rstrip("/") + "/"
+        parts = urlparse(api)
+        if parts.scheme not in ("http", "https"):
+            return
+        if not parts.path.endswith("/api.php/provide/vod") and \
+                not parts.path.endswith("/api.php/provide/vod/"):
+            return
+        host = parts.netloc
+        if not host or host in seen:
+            return
+        seen.add(host)
+        ordered.append((0 if host in lite_hosts else 1, api))
+
+    for s in sites:
+        add(s)
+    ordered.sort(key=lambda x: x[0])
+    return [u for _, u in ordered[:40]]
+
+
 def make_config(psites, raw):
     return {
         "sites": psites,
@@ -526,6 +562,11 @@ def main() -> int:
         if src.exists():
             (DIST / fname).write_text(src.read_text(encoding="utf-8"), encoding="utf-8")
             log(f"[done] 发布 {fname}")
+
+    # 生成首页源用的采集站列表（取通用池里盒子能看的标准 CMS 接口）
+    cms = build_cms_list(sites_g, profiles)
+    write_json(DIST / "home-cms.json", {"cms": cms})
+    log(f"[done] home-cms.json={len(cms)} 个采集站")
 
     lines = [
         "# 构建结果",
