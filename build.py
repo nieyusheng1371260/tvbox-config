@@ -724,6 +724,12 @@ def main() -> int:
         (DIST / "home.json").write_text(hj.read_text(encoding="utf-8"), encoding="utf-8")
         log("[done] 发布 home.json")
 
+    # 手机语音找剧网页
+    vh = ROOT / "voice.html"
+    if vh.exists():
+        (DIST / "voice.html").write_text(vh.read_text(encoding="utf-8"), encoding="utf-8")
+        log("[done] 发布 voice.html")
+
     # 构建期解析剧单 -> 静态 home-data.json（盒子开首页只拉这一个文件）
     shows, show_report = resolve_home_shows(ROOT / "home.json", cms)
     write_json(DIST / "home-data.json", {"list": shows})
