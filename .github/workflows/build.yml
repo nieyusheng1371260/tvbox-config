@@ -12,6 +12,8 @@ on:
       - "upstreams-adult.txt"
       - "local_sources.json"
       - "filter.json"
+      - "home.json"
+      - "home.js"
       - "build.py"
 
 permissions:
