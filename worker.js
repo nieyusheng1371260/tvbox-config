@@ -140,10 +140,60 @@ async function handlePush(req, env) {
   return json({ ok: true });
 }
 
+function extractContent(out) {
+  if (!out) return '';
+  if (out.output && typeof out.output.text === 'string') return out.output.text;
+  const ch = out.output && out.output.choices;
+  if (ch && ch[0] && ch[0].message) return ch[0].message.content || '';
+  return '';
+}
+
+function pickJson(text) {
+  if (!text) return null;
+  try { return JSON.parse(text); } catch (e) {}
+  const m = text.match(/\{[\s\S]*\}/);
+  if (m) { try { return JSON.parse(m[0]); } catch (e) {} }
+  return null;
+}
+
+// 语音 → 千问 Omni → 剧名（一步到位）
+async function handleAsr(req, env) {
+  const body = await req.json().catch(() => null);
+  if (!body || !body.audio) return json({ name: '', hint: '' }, 400);
+  const fmt = body.format || 'wav';
+  const dataUri = 'data:audio/' + fmt + ';base64,' + String(body.audio);
+  const model = env.OMNI_MODEL || 'qwen-omni-turbo';
+  const res = await fetch('https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation', {
+    method: 'POST',
+    headers: {
+      'Authorization': 'Bearer ' + env.DASHSCOPE_KEY,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model,
+      input: {
+        messages: [{
+          role: 'user',
+          content: [
+            { type: 'input_audio', input_audio: { data: dataUri, format: fmt } },
+            { type: 'text', text: '用户用语音说想看某部影视剧，可能说得含糊。请推断出最可能的“剧名”，并给一个可选的“版本提示”（年份或集数，没有就空字符串）。只返回 JSON：{"name":"剧名","hint":"版本提示"}。' },
+          ],
+        }],
+      },
+      parameters: { modalities: ['text'] },
+    }),
+  });
+  const out = await res.json().catch(() => null);
+  if (!res.ok) return json({ name: '', hint: '', error: JSON.stringify(out).slice(0, 200) }, 500);
+  const obj = pickJson(extractContent(out));
+  return json({ name: (obj && obj.name) || '', hint: (obj && obj.hint) || '' });
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+    if (url.pathname === '/asr' && req.method === 'POST') return handleAsr(req, env);
     if (url.pathname === '/search') return handleSearch(url);
     if (url.pathname === '/parse') return handleParse(url, env);
     if (url.pathname === '/push' && req.method === 'POST') return handlePush(req, env);
