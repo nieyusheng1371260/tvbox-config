@@ -1,0 +1,66 @@
+package com.oldwhh.voicefind
+
+import android.content.Context
+import android.util.Base64
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.Request
+import org.json.JSONObject
+
+/** 配置读写（手机本地）+ 远程配置拉取/解密 */
+object Cfg {
+
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences("voice", Context.MODE_PRIVATE)
+
+    fun getKey(ctx: Context) = prefs(ctx).getString("qkey", "") ?: ""
+    fun getToken(ctx: Context) = prefs(ctx).getString("gtoken", "") ?: ""
+    fun getOwner(ctx: Context) = (prefs(ctx).getString("owner", "") ?: "").ifEmpty { "zxlik" }
+    fun getRepo(ctx: Context) = (prefs(ctx).getString("repo", "") ?: "").ifEmpty { "tvbox-config" }
+
+    fun save(ctx: Context, k: String, v: String) {
+        prefs(ctx).edit().putString(k, v).apply()
+    }
+
+    /** XOR + Base64，和构建脚本里的算法一致 */
+    fun deobfuscate(s: String): String {
+        if (!s.startsWith("ENC:")) return s
+        return try {
+            val salt = "vf-salt-7f3a9c1e5b2d48a6c3e1".toByteArray(Charsets.UTF_8)
+            val data = Base64.decode(s.substring(4), Base64.DEFAULT)
+            val out = ByteArray(data.size)
+            for (i in data.indices) {
+                out[i] = ((data[i].toInt() and 0xff) xor (salt[i % salt.size].toInt() and 0xff)).toByte()
+            }
+            String(out, Charsets.UTF_8)
+        } catch (e: Exception) {
+            s
+        }
+    }
+
+    /** 从仓库拉最新配置（远程为准）。换 key 只需改仓库里的 voice-config.json */
+    suspend fun loadRemote(ctx: Context) = withContext(Dispatchers.IO) {
+        try {
+            val req = Request.Builder()
+                .url("https://zxlik.github.io/tvbox-config/cfg-x7k9m2q8.json?t=" + System.currentTimeMillis())
+                .addHeader("User-Agent", "Mozilla/5.0")
+                .build()
+            okhttp3.OkHttpClient().newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@withContext false
+                val o = JSONObject(resp.body?.string() ?: "{}")
+                val e = prefs(ctx).edit()
+                if (o.optString("qkey").isNotEmpty()) {
+                    val v = deobfuscate(o.getString("qkey")); e.putString("qkey", v)
+                }
+                if (o.optString("gtoken").isNotEmpty()) {
+                    val v = deobfuscate(o.getString("gtoken")); e.putString("gtoken", v)
+                }
+                if (o.optString("owner").isNotEmpty()) e.putString("owner", o.getString("owner"))
+                if (o.optString("repo").isNotEmpty()) e.putString("repo", o.getString("repo"))
+                e.apply()
+                true
+            }
+        } catch (e: Exception) {
+            false
+        }
+    }
+}
