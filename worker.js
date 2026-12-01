@@ -162,7 +162,7 @@ async function handleAsr(req, env) {
   if (!body || !body.audio) return json({ name: '', hint: '' }, 400);
   const fmt = body.format || 'wav';
   const dataUri = 'data:audio/' + fmt + ';base64,' + String(body.audio);
-  const model = env.OMNI_MODEL || 'qwen-omni-turbo';
+  const model = env.OMNI_MODEL || 'qwen3.8-omni-flash';
   const res = await fetch('https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation', {
     method: 'POST',
     headers: {
