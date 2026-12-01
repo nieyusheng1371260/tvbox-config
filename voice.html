@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>语音找剧</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; padding: 24px 18px 40px; background: #f4f6f8; color: #111;
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 22px; line-height: 1.5;
+  }
+  h1 { font-size: 30px; text-align: center; margin: 8px 0 4px; }
+  .sub { text-align: center; color: #666; font-size: 18px; margin-bottom: 22px; }
+  #status {
+    background: #fff; border-radius: 14px; padding: 18px; min-height: 76px;
+    box-shadow: 0 1px 4px rgba(0,0,0,.08); margin-bottom: 22px; font-size: 22px;
+  }
+  #mic {
+    display: block; width: 100%; padding: 30px 0; font-size: 30px; font-weight: 700;
+    color: #fff; background: #1a73e8; border: 0; border-radius: 18px; cursor: pointer;
+    box-shadow: 0 4px 14px rgba(26,115,232,.35); touch-action: none; user-select: none;
+  }
+  #mic:active { background: #1558b0; }
+  #mic:disabled { background: #9bb8dd; box-shadow: none; }
+  .cards { display: flex; flex-direction: column; gap: 14px; }
+  .card {
+    display: flex; gap: 14px; background: #fff; border-radius: 14px; padding: 12px;
+    box-shadow: 0 1px 4px rgba(0,0,0,.08); cursor: pointer; align-items: center;
+    border: 3px solid transparent;
+  }
+  .card:active { border-color: #1a73e8; }
+  .card img { width: 96px; height: 132px; object-fit: cover; border-radius: 8px; background: #eee; flex: none; }
+  .card .nm { font-size: 24px; font-weight: 700; }
+  .card .rm { font-size: 17px; color: #666; margin-top: 6px; }
+  .card .tip { font-size: 16px; color: #1a73e8; margin-top: 8px; }
+  .setup { margin-top: 26px; font-size: 16px; color: #666; }
+  .setup input { width: 100%; font-size: 16px; padding: 8px; margin-top: 6px; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+  <h1>语音找剧</h1>
+  <div class="sub">按住蓝色按钮，说出你想看的电视剧或电影</div>
+
+  <div id="status">点下面按钮，然后说话</div>
+  <button id="mic">🎤 按住说话</button>
+
+  <div id="cards" class="cards"></div>
+
+  <div class="setup">
+    Worker 地址：<input id="worker" type="url" placeholder="https://your-worker.workers.dev">
+    <div style="margin-top:6px">首次使用填一次，之后会记住。</div>
+  </div>
+
+<script>
+(function () {
+  var statusEl = document.getElementById('status');
+  var micBtn = document.getElementById('mic');
+  var cardsEl = document.getElementById('cards');
+  var workerInput = document.getElementById('worker');
+
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var rec = null;
+  if (SR) {
+    rec = new SR();
+    rec.lang = 'zh-CN';
+    rec.continuous = false;
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+  }
+
+  function setStatus(t) { statusEl.textContent = t; }
+
+  function getWorker() { return (localStorage.getItem('worker') || '').trim(); }
+  function setWorker(v) { localStorage.setItem('worker', v); workerInput.value = v; }
+  workerInput.value = getWorker();
+  workerInput.addEventListener('change', function () { setWorker(workerInput.value.trim()); });
+
+  function api(path, opts) {
+    var base = getWorker().replace(/\/$/, '');
+    if (!base) throw new Error('请先填 Worker 地址');
+    return fetch(base + path, opts).then(function (r) {
+      if (!r.ok) throw new Error('网络错误 ' + r.status);
+      return r.json();
+    });
+  }
+
+  function showCards(list) {
+    cardsEl.innerHTML = '';
+    if (!list || !list.length) {
+      setStatus('没找到这个剧，换个说法再试一次');
+      return;
+    }
+    setStatus('找到 ' + list.length + ' 个，点一下就能上看');
+    list.forEach(function (item) {
+      var div = document.createElement('div');
+      div.className = 'card';
+      var img = document.createElement('img');
+      img.src = item.pic || '';
+      img.onerror = function () { img.style.visibility = 'hidden'; };
+      var box = document.createElement('div');
+      var nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = item.name;
+      var rm = document.createElement('div'); rm.className = 'rm'; rm.textContent = item.remarks || '';
+      var tip = document.createElement('div'); tip.className = 'tip'; tip.textContent = '👆 点我，放到电视首页第一个';
+      box.appendChild(nm); box.appendChild(rm); box.appendChild(tip);
+      div.appendChild(img); div.appendChild(box);
+      div.addEventListener('click', function () { push(item); });
+      cardsEl.appendChild(div);
+    });
+  }
+
+  function push(item) {
+    setStatus('正在加入首页…');
+    api('/push', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(item)
+    }).then(function () {
+      setStatus('✅ 已加入！到电视上重新打开 App，第一个就是它');
+      cardsEl.innerHTML = '';
+    }).catch(function (e) { setStatus('加入失败：' + e.message); });
+  }
+
+  function parseAndSearch(text) {
+    setStatus('正在听懂你说的话…');
+    api('/parse?text=' + encodeURIComponent(text)).then(function (p) {
+      if (!p || !p.name) { setStatus('没听出来，再说一次吧'); return; }
+      setStatus('正在找《' + p.name + '》…');
+      return api('/search?wd=' + encodeURIComponent(p.name))
+        .then(showCards)
+        .catch(function (e) { setStatus('搜索失败：' + e.message); });
+    }).catch(function (e) { setStatus('解析失败：' + e.message); });
+  }
+
+  function startListen() {
+    if (!rec) { setStatus('这个浏览器不支持语音，请用 Chrome 打开'); return; }
+    if (!getWorker()) { setStatus('先填一下 Worker 地址'); workerInput.focus(); return; }
+    cardsEl.innerHTML = '';
+    setStatus('请说话…');
+    try { rec.start(); } catch (e) {}
+  }
+  function stopListen() {
+    if (rec) { try { rec.stop(); } catch (e) {} }
+  }
+
+  rec && (rec.onresult = function (e) {
+    var text = e.results[0][0].transcript;
+    setStatus('你说的是：' + text);
+    parseAndSearch(text);
+  });
+  rec && (rec.onerror = function (e) {
+    setStatus('听不清（' + (e.error || '错误') + '），再试一次');
+  });
+  rec && (rec.onend = function () {});
+
+  micBtn.addEventListener('touchstart', function (e) { e.preventDefault(); startListen(); }, { passive: false });
+  micBtn.addEventListener('touchend', function (e) { e.preventDefault(); stopListen(); }, { passive: false });
+  micBtn.addEventListener('mousedown', startListen);
+  micBtn.addEventListener('mouseup', stopListen);
+  micBtn.addEventListener('mouseleave', stopListen);
+})();
+</script>
+</body>
+</html>
