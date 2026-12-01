@@ -6,6 +6,7 @@
     "api_allow_keywords": ["zxlik.github.io/tvbox-config/home.js"],
     "shared_adult_domains": [],
     "adult_domain_keywords": ["av", "成人", "美少女", "香奶儿", "黑料", "jkun", "老色逼", "色逼", "越南", "狐妖", "白嫖", "麻豆", "无码", "番号", "三级", "伦理", "女优"],
+    "home_cms_prefer": ["suoniapi.com", "ffzyapi.com", "lziapi.com", "hongniuzy2.com", "bfzyapi.com", "sdzyapi.com", "guangsuapi.com", "wujinapi", "apibdzy.com", "360zy.com", "iqiyizyapi.com", "maoyanapi.top", "subocaiji.com", "jyzyapi.com", "maotaizy.cc", "apiyhzy.com", "niuniuzy.me"],
     "health_check": {
       "enabled": true,
       "timeout": 10,
