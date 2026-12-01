@@ -1,10 +1,5 @@
 {
-  "comment": "首页老剧列表：改这里就能换一批。name=剧名，hint=版本提示（用来挑对版本，可留空），vod_id=可选（填了就直接用，最准）。cms=采集站接口，按顺序回退。",
-  "cms": [
-    "https://360zy.com/api.php/provide/vod/",
-    "https://suoniapi.com/api.php/provide/vod/",
-    "https://cj.ffzyapi.com/api.php/provide/vod/"
-  ],
+  "comment": "首页老剧列表：改这里就能换一批。name=剧名（必填），hint=版本提示（如 全84集/1998，用来挑对版本，可留空），vod_id=可选（填了最直接）。采集站列表自动生成，不用管。",
   "list": [
     {"name": "三国演义", "hint": "全84集"},
     {"name": "水浒传", "hint": "1998"},
