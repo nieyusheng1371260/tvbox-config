@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#f4f6f8"
+    android:orientation="vertical"
+    android:padding="20dp">
+
+    <TextView
+        android:id="@+id/tStatus"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="输入剧名，点下面按钮"
+        android:textSize="22sp" />
+
+    <EditText
+        android:id="@+id/tInput"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:hint="比如：三国演义"
+        android:textSize="24sp" />
+
+    <Button
+        android:id="@+id/tBtn"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:paddingVertical="20dp"
+        android:text="找"
+        android:textSize="24sp" />
+
+    <LinearLayout
+        android:id="@+id/tResults"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="20dp"
+        android:orientation="vertical" />
+</LinearLayout>
