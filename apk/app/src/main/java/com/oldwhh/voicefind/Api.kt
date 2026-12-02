@@ -63,8 +63,7 @@ object Api {
                 .put("model", "qwen3.8-omni-flash")
                 .put("input", JSONObject().put("messages", JSONArray().put(
                     JSONObject().put("role", "user").put("content", JSONArray()
-                        .put(JSONObject().put("type", "input_audio")
-                            .put("input_audio", JSONObject().put("data", dataUri).put("format", "wav")))
+                        .put(JSONObject().put("type", "audio").put("audio", dataUri))
                         .put(JSONObject().put("type", "text").put("text", prompt))
                     )
                 )))
@@ -79,11 +78,12 @@ object Api {
             client.newCall(req).execute().use { resp ->
                 val text = resp.body?.string() ?: ""
                 val out = JSONObject(text).optJSONObject("output")
+                val msg = out?.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")
                 val content = when {
-                    out == null -> ""
-                    out.has("text") -> out.optString("text")
-                    else -> out.optJSONArray("choices")?.optJSONObject(0)
-                        ?.optJSONObject("message")?.optString("content") ?: ""
+                    msg == null -> ""
+                    msg.opt("content") is JSONArray ->
+                        msg.optJSONArray("content")?.optJSONObject(0)?.optString("text") ?: ""
+                    else -> msg.optString("content")
                 }
                 val m = Regex("\\{[\\s\\S]*\\}").find(content)
                 val obj = if (m != null) JSONObject(m.value) else JSONObject(content)
