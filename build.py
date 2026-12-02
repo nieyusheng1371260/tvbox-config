@@ -123,9 +123,9 @@ def health_check(sites, common):
     hc = common.get("health_check") or {}
     if not hc.get("enabled", False):
         return sites, []
-    timeout = int(hc.get("timeout") or 10)
-    concurrency = int(hc.get("concurrency") or 24)
-    retries = int(hc.get("retries") or 1)
+    timeout = int(hc.get("timeout") or 8)
+    concurrency = int(hc.get("concurrency") or 32)
+    retries = int(hc.get("retries") or 0)
     whitelist = [str(w).lower() for w in (hc.get("whitelist") or []) if w]
 
     def whitelisted(s):
@@ -550,9 +550,9 @@ def build_voice_index(cms_list, limit=1500):
     """从采集站抓剧单，生成手机语音搜剧用的本地索引（静态 JSON，网页本地搜）。"""
     seen = set()
     out = []
-    for cms in cms_list[:5]:
+    for cms in cms_list[:3]:
         fails = 0
-        for page in range(1, 16):
+        for page in range(1, 9):
             if len(out) >= limit or fails >= 3:
                 break
             try:
@@ -585,88 +585,88 @@ def build_voice_index(cms_list, limit=1500):
     return out[:limit]
 
 
-def resolve_home_shows(home_path, cms_list, budget=240, max_cms=8):
-    """构建期解析剧单：先在多个采集站里找最佳匹配，再取详情。
+def _resolve_one_show(item, cms_list, max_cms):
+    """解析单个剧，返回 (out_dict 或 None, report 行)。"""
+    name = item.get("name")
+    if not name:
+        return None, None
+    if item.get("pinned") and item.get("play_url"):
+        return {
+            "vod_id": item.get("vod_id") or "",
+            "vod_name": item.get("name") or name,
+            "vod_pic": item.get("pic") or "",
+            "vod_remarks": item.get("remarks") or "",
+            "vod_play_from": item.get("play_from") or "线路",
+            "vod_play_url": item.get("play_url") or "",
+        }, f"- {name} -> ✅ 已解析（App 直推）"
 
-    返回 [{vod_id: cms|sid, vod_name, vod_pic, ...}]，解析失败的标为 raw:。
-    """
+    hint = item.get("hint") or ""
+    best, best_s, best_cms = None, -1e9, None
+    cms_iter = list(cms_list)
+    if item.get("cms") and item["cms"] not in cms_iter:
+        cms_iter = [item["cms"]] + cms_iter
+    for cms in cms_iter[:max_cms]:
+        try:
+            if item.get("vod_id"):
+                cands = [{"vod_id": item["vod_id"], "vod_name": name, "vod_remarks": hint}]
+            else:
+                cands = cms_search(cms, name)[:10]
+        except Exception:
+            continue
+        for c in cands:
+            sc = cms_score(c, name, hint)
+            if sc > best_s:
+                best_s, best, best_cms = sc, c, cms
+    if not best:
+        return {"vod_id": "raw:" + name, "vod_name": name, "vod_pic": "",
+                "vod_remarks": "取片中失败，稍后再试", "vod_play_from": "",
+                "vod_play_url": ""}, f"- {name} -> ❌ 未匹配"
+    try:
+        d = cms_detail(best_cms, best.get("vod_id"))
+    except Exception:
+        d = None
+    if not d:
+        return {"vod_id": "raw:" + name, "vod_name": name, "vod_pic": "",
+                "vod_remarks": "取片中失败，稍后再试", "vod_play_from": "",
+                "vod_play_url": ""}, f"- {name} -> ❌ 未匹配"
+    frm, urls = filter_play_lines(d)
+    if not frm:
+        return None, f"- {name} -> ⚠️ 无直连播放源，已剔除"
+    return {
+        "vod_id": best_cms + "|" + str(d.get("vod_id")),
+        "vod_name": d.get("vod_name") or name,
+        "vod_pic": d.get("vod_pic") or "",
+        "vod_remarks": d.get("vod_remarks") or "",
+        "vod_year": d.get("vod_year") or "",
+        "vod_area": d.get("vod_area") or "",
+        "vod_actor": d.get("vod_actor") or "",
+        "vod_director": d.get("vod_director") or "",
+        "vod_content": re.sub("<[^>]+>", "", d.get("vod_content") or ""),
+        "vod_play_from": "$$$".join(frm),
+        "vod_play_url": "$$$".join(urls),
+    }, f"- {name} -> {d.get('vod_name')}（{d.get('vod_remarks')}）直连源 {len(frm)} 条"
+
+
+def resolve_home_shows(home_path, cms_list, budget=240, max_cms=8):
+    """并行解析剧单：返回 (Vod 列表, 报告)。"""
     data = load_json_file(home_path, {}) or {}
-    out = []
-    report = []
-    start = time.time()
-    for item in data.get("list", []):
-        name = item.get("name")
-        if not name:
-            continue
-        hint = item.get("hint") or ""
-        # App 已经解析好的成品：直接采用（不再二次解析）
-        if item.get("pinned") and item.get("play_url"):
-            out.append({
-                "vod_id": item.get("vod_id") or "",
-                "vod_name": item.get("name") or name,
-                "vod_pic": item.get("pic") or "",
-                "vod_remarks": item.get("remarks") or "",
-                "vod_play_from": item.get("play_from") or "线路",
-                "vod_play_url": item.get("play_url") or "",
-            })
-            report.append(f"- {name} -> ✅ 已解析（App 直推）")
-            continue
-        found = None
-        if time.time() - start < budget:
-            best, best_s, best_cms = None, -1e9, None
-            # 指定了 cms（语音推送的剧）优先用指定站
-            cms_iter = list(cms_list)
-            if item.get("cms") and item["cms"] not in cms_iter:
-                cms_iter = [item["cms"]] + cms_iter
-            for cms in cms_iter[:max_cms]:
-                try:
-                    if item.get("vod_id"):
-                        cands = [{"vod_id": item["vod_id"], "vod_name": name, "vod_remarks": hint}]
-                    else:
-                        cands = cms_search(cms, name)[:10]
-                except Exception:
-                    continue
-                for c in cands:
-                    sc = cms_score(c, name, hint)
-                    if sc > best_s:
-                        best_s, best, best_cms = sc, c, cms
-            if best:
-                try:
-                    d = cms_detail(best_cms, best.get("vod_id"))
-                    if d:
-                        found = (best_cms, d)
-                except Exception:
-                    found = None
-        if found:
-            cms, v = found
-            frm, urls = filter_play_lines(v)
-            if not frm:
-                report.append(f"- {name} -> ⚠️ 无直连播放源，已剔除")
-                continue
-            out.append({
-                "vod_id": cms + "|" + str(v.get("vod_id")),
-                "vod_name": v.get("vod_name") or name,
-                "vod_pic": v.get("vod_pic") or "",
-                "vod_remarks": v.get("vod_remarks") or "",
-                "vod_year": v.get("vod_year") or "",
-                "vod_area": v.get("vod_area") or "",
-                "vod_actor": v.get("vod_actor") or "",
-                "vod_director": v.get("vod_director") or "",
-                "vod_content": re.sub("<[^>]+>", "", v.get("vod_content") or ""),
-                "vod_play_from": "$$$".join(frm),
-                "vod_play_url": "$$$".join(urls),
-            })
-            report.append(f"- {name} -> {v.get('vod_name')}（{v.get('vod_remarks')}）直连源 {len(frm)} 条")
-        else:
-            out.append({
-                "vod_id": "raw:" + name,
-                "vod_name": name,
-                "vod_pic": "",
-                "vod_remarks": "取片中失败，稍后再试",
-                "vod_play_from": "",
-                "vod_play_url": "",
-            })
-            report.append(f"- {name} -> ❌ 未匹配")
+    items = [i for i in data.get("list", []) if i.get("name")]
+    out, report = [], []
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        futs = {ex.submit(_resolve_one_show, it, cms_list, max_cms): idx
+                for idx, it in enumerate(items)}
+        results = [None] * len(items)
+        for fut in as_completed(futs):
+            idx = futs[fut]
+            try:
+                results[idx] = fut.result()
+            except Exception:
+                results[idx] = (None, None)
+    for od, rl in results:
+        if od:
+            out.append(od)
+        if rl:
+            report.append(rl)
     return out, report
 
 
