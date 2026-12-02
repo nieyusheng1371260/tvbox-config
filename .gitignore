@@ -2,3 +2,4 @@ __pycache__/
 *.pyc
 dist/
 apk/local.properties
+apk/app/src/main/assets/token.txt
