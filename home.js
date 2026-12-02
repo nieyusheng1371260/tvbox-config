@@ -209,3 +209,5 @@ export default class ClassicSpider extends Spider {
         };
     }
 }
+
+// v1.5
