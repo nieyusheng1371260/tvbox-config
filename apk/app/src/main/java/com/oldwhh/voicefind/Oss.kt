@@ -61,14 +61,15 @@ object Oss {
             if (ak.isEmpty()) return@withContext null
             try {
                 val date = gmt()
-                val auth = "OSS " + ak + ":" + sign(method, KEY, "application/json", date)
                 val rb = if (body == null) null else body.toRequestBody(JSON)
-                val builder = Request.Builder().url("$HOST/$KEY")
-                    .addHeader("Date", date)
-                    .addHeader("Authorization", auth)
-                    .addHeader("Content-Type", "application/json")
+                val builder = Request.Builder().url("$HOST/$KEY").addHeader("Date", date)
                 builder.method(method, rb)
-                client.newCall(builder.build()).execute().use { r ->
+                val probe = builder.build()
+                // 实际发出去的 Content-Type（okhttp 对 String body 会加 charset），签名必须一致
+                val ctype = probe.body?.contentType()?.toString() ?: ""
+                val auth = "OSS " + ak + ":" + sign(method, KEY, ctype, date)
+                val req = probe.newBuilder().addHeader("Authorization", auth).build()
+                client.newCall(req).execute().use { r ->
                     r.code to (r.body?.string() ?: "")
                 }
             } catch (e: Exception) {
