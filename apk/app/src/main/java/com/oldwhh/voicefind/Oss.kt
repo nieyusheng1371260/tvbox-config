@@ -9,7 +9,6 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
-import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -17,7 +16,7 @@ import java.util.TimeZone
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
-/** 阿里云 OSS 直写（V1 签名，手动实现，不引 SDK） */
+/** 阿里云 OSS 直写（V1 签名，手动实现） */
 object Oss {
 
     private const val HOST = "https://whhold.oss-cn-beijing.aliyuncs.com"
@@ -27,6 +26,9 @@ object Oss {
     // AK/SK 从 APK 内的 assets/oss.txt 读（不入公开仓库）
     private var ak = ""
     private var sk = ""
+
+    private val JSON = "application/json".toMediaType()
+    private val client = OkHttpClient()
 
     fun init(ctx: android.content.Context) {
         if (ak.isNotEmpty()) return
@@ -39,19 +41,13 @@ object Oss {
         }
     }
 
-    private val JSON = "application/json".toMediaType()
-    private val client = OkHttpClient()
-
     private fun gmt(): String {
         val f = SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss 'GMT'", Locale.US)
         f.timeZone = TimeZone.getTimeZone("GMT")
         return f.format(Date())
     }
 
-    private fun md5(s: String): String = ""  // 不再使用（保留签名兼容）
-
     private fun sign(method: String, key: String, ctype: String, date: String): String {
-        // OSS 允许不签 Content-MD5（签了就必须真发 Content-MD5 头，否则 403）
         if (sk.isEmpty()) return ""
         val sts = method + "\n" + "\n" + ctype + "\n" + date + "\n" + "/" + BUCKET + "/" + key
         val mac = Mac.getInstance("HmacSHA1")
@@ -59,31 +55,38 @@ object Oss {
         return Base64.encodeToString(mac.doFinal(sts.toByteArray(Charsets.UTF_8)), Base64.NO_WRAP)
     }
 
-    private suspend fun raw(method: String, body: String?): String? = withContext(Dispatchers.IO) {
-        if (ak.isEmpty()) return@withContext null
-        try {
-            val date = gmt()
-            val auth = if (ak.isEmpty()) "" else "OSS " + ak + ":" + sign(method, KEY, "application/json", date)
-            val rb = if (body == null) null else body.toRequestBody(JSON)
-            val builder = Request.Builder().url("$HOST/$KEY")
-                .addHeader("Date", date)
-                .addHeader("Authorization", auth)
-                .addHeader("Content-Type", "application/json")
-            builder.method(method, rb)
-            client.newCall(builder.build()).execute().use { it.body?.string() }
-        } catch (e: Exception) {
-            null
+    /** 返回 (HTTP 码, 响应体)；网络异常返回 null */
+    private suspend fun raw(method: String, body: String?): Pair<Int, String>? =
+        withContext(Dispatchers.IO) {
+            if (ak.isEmpty()) return@withContext null
+            try {
+                val date = gmt()
+                val auth = "OSS " + ak + ":" + sign(method, KEY, "application/json", date)
+                val rb = if (body == null) null else body.toRequestBody(JSON)
+                val builder = Request.Builder().url("$HOST/$KEY")
+                    .addHeader("Date", date)
+                    .addHeader("Authorization", auth)
+                    .addHeader("Content-Type", "application/json")
+                builder.method(method, rb)
+                client.newCall(builder.build()).execute().use { r ->
+                    r.code to (r.body?.string() ?: "")
+                }
+            } catch (e: Exception) {
+                null
+            }
         }
+
+    /** null=成功；否则返回错误信息 */
+    suspend fun put(json: String): String? {
+        val res = raw("PUT", json) ?: return "网络异常或未配置 AK/SK"
+        return if (res.first in 200..299) null else "HTTP ${res.first} ${res.second.take(120)}"
     }
 
-    suspend fun get(): String? = raw("GET", null)
-    suspend fun put(json: String): Boolean = raw("PUT", json) != null
-
-    /** 读取现有 pinned 列表 */
     suspend fun getPinned(): JSONArray {
-        val txt = get() ?: return JSONArray()
+        val res = raw("GET", null) ?: return JSONArray()
+        if (res.first != 200) return JSONArray()
         return try {
-            JSONObject(txt).optJSONArray("list") ?: JSONArray()
+            JSONObject(res.second).optJSONArray("list") ?: JSONArray()
         } catch (e: Exception) {
             JSONArray()
         }
@@ -106,11 +109,10 @@ object Oss {
                 .put("vod_remarks", p.remarks)
                 .put("vod_play_from", p.playFrom)
                 .put("vod_play_url", p.playUrl)
-            val out = JSONObject().put("list", JSONArray().put(row).let { first ->
-                for (i in 0 until kept.length()) first.put(kept.get(i))
-                first
-            })
-            if (put(out.toString())) null else "OSS 写入失败"
+            val first = JSONArray().put(row)
+            for (i in 0 until kept.length()) first.put(kept.get(i))
+            val out = JSONObject().put("list", first)
+            put(out.toString())
         } catch (e: Exception) {
             "OSS 出错：" + (e.message ?: "")
         }
