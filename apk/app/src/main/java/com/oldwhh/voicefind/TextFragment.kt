@@ -72,17 +72,18 @@ class TextFragment : Fragment() {
             if (pinned == null) pinned = Api.resolveBest(item.name, Api.search(item.name))
             if (pinned == null) { setStatus("没找到能直接播的源，换个剧试试"); return@launch }
             setStatus("正在把《${pinned.name}》加入首页…")
-            val err = Api.push(
+            val err = Api.pushFast(pinned)
+            val err2 = Api.push(
                 Cfg.getToken(requireContext()),
                 Cfg.getOwner(requireContext()),
                 Cfg.getRepo(requireContext()),
                 pinned
             )
             if (err == null) {
-                setStatus("✅ 已加入！到电视上重新打开 App，第一个就是《${pinned.name}》")
+                setStatus("✅ 已加入！最多等 1 分钟，重开电视 App 就是《${pinned.name}》")
                 results.removeAllViews()
             } else {
-                setStatus("加入失败：$err")
+                setStatus("加入失败：$err${if (err2 != null) " / $err2" else ""}")
             }
         }
     }
