@@ -6,6 +6,9 @@ import {Spider} from 'catvod';
 const BASE = 'https://zxlik.github.io/tvbox-config/';
 const HOME_DATA = BASE + 'home-data.json';
 const HOME_JSON = BASE + 'home.json';
+// 手机 App 直写的置顶列表（秒级生效）
+const OSS_BASE = 'https://whhold.oss-cn-beijing.aliyuncs.com/';
+const PINNED = OSS_BASE + 'pinned.json';
 // 采集站列表：构建时生成并内嵌（仅回退路径使用）
 const BUILTIN_CMS = /*__CMS__*/[];
 
@@ -16,19 +19,20 @@ export default class ClassicSpider extends Spider {
     }
 
     async homeVideoContent() {
-        // 1) 优先用构建期解析好的静态数据
+        const pinned = await this.getPinned();
+        // 1) 优先用构建期解析好的静态数据（再拼上置顶）
         try {
             const data = await this.getHomeData();
-            if (data && data.length) return {list: data};
+            if (data && data.length) return {list: pinned.concat(data)};
         } catch (e) {}
         // 2) 回退：运行时解析
         try {
             const cfg = await this.getConfig();
             const items = cfg.list || [];
             const list = await this.net.map(items, (it) => this.resolve(it, cfg), 8);
-            return {list: list.map((v, i) => v || this.rawVod(items[i]))};
+            return {list: pinned.concat(list.map((v, i) => v || this.rawVod(items[i])))};
         } catch (e) {
-            return {list: []};
+            return {list: pinned};
         }
     }
 
@@ -41,6 +45,10 @@ export default class ClassicSpider extends Spider {
         try {
             const token = String(ids[0] || '');
             if (token.startsWith('raw:')) return {list: []};
+            // 置顶列表里已带播放地址，直接回
+            const pinned = await this.getPinned();
+            const hitP = pinned.find((x) => x.vod_id === token);
+            if (hitP) return {list: [hitP]};
             // 预解析数据里已带播放线路，直接回（不依赖运行时采集站）
             const data = await this.getHomeData();
             if (data) {
@@ -86,6 +94,17 @@ export default class ClassicSpider extends Spider {
     }
 
     // ---------------- 内部 ----------------
+
+    async getPinned() {
+        if (this._pinned !== undefined) return this._pinned;
+        try {
+            const d = await this.net.json(PINNED + '?t=' + Date.now());
+            this._pinned = (d && Array.isArray(d.list)) ? d.list : [];
+        } catch (e) {
+            this._pinned = [];
+        }
+        return this._pinned;
+    }
 
     async getHomeData() {
         if (this._data) return this._data;
