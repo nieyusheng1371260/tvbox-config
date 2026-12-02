@@ -115,7 +115,22 @@ object Api {
         }
     }
 
-    /** 给结果打分：精确同名 > 前缀 > 包含；电视剧(带"集")优先于电影(正片) */
+    /** 取某部剧的海报（搜索接口不返回图，要拉详情） */
+    suspend fun detailPic(cms: String, sid: String): String = withContext(Dispatchers.IO) {
+        try {
+            val url = cms + "?ac=detail&ids=" + URLEncoder.encode(sid, "UTF-8")
+            val req = Request.Builder().url(url).addHeader("User-Agent", "Mozilla/5.0").build()
+            searchClient.newCall(req).execute().use { r ->
+                if (!r.isSuccessful) return@use ""
+                val arr = JSONObject(r.body?.string() ?: "{}").optJSONArray("list") ?: return@use ""
+                if (arr.length() == 0) "" else arr.getJSONObject(0).optString("vod_pic")
+            }
+        } catch (e: Exception) {
+            ""
+        }
+    }
+
+    /** 给结果打分：精确同名 > 前缀 > 包含；电视剧(带“集”)优先于电影(正片) */
     private fun score(it: Item, q: String): Int {
         val n = it.name
         var s = when {
