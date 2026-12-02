@@ -2,5 +2,7 @@
   "qkey": "（在这里填通义千问key，仓库里已填）",
   "gtoken": "ENC:EQ9ZGxQOK11WEmxQCCJ6L3Y2eD0EaiZ7WnUTRywtGxEpMwJ0fxR5VHQrWSZFBVghAGgGQRMACQRBCUs9LC4ZG1EzWytNNmAgcClgPkwLJnJVYSFrJzRlOTUvJ1R1",
   "owner": "zxlik",
-  "repo": "tvbox-config"
+  "repo": "tvbox-config",
+  "oss_ak": "ENC:OjJsOlQYQ1pNMEUmfDEIUHANZzFOClBj",
+  "oss_sk": "ENC:Tz5XPzEVRn8PCmMlblFIKHMgaC9fATd4CXlRSTUl"
 }
