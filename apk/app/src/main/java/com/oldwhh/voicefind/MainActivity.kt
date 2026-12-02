@@ -21,13 +21,20 @@ class MainActivity : AppCompatActivity() {
 
         val pager = findViewById<ViewPager2>(R.id.pager)
         pager.adapter = object : FragmentStateAdapter(this) {
-            override fun getItemCount() = 2
-            override fun createFragment(position: Int): Fragment =
-                if (position == 0) FindFragment() else SettingsFragment()
+            override fun getItemCount() = 3
+            override fun createFragment(position: Int): Fragment = when (position) {
+                0 -> FindFragment()
+                1 -> TextFragment()
+                else -> SettingsFragment()
+            }
         }
         val tabs = findViewById<TabLayout>(R.id.tabs)
         TabLayoutMediator(tabs, pager) { tab, pos ->
-            tab.text = if (pos == 0) "找剧" else "设置"
+            tab.text = when (pos) {
+                0 -> "找剧"
+                1 -> "打字"
+                else -> "设置"
+            }
         }.attach()
 
         // 启动时静默拉取远程配置（换 key 只改仓库文件即可）
