@@ -6,6 +6,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.fragment.app.Fragment
@@ -51,6 +52,13 @@ class TextFragment : Fragment() {
                 val v = LayoutInflater.from(ctx).inflate(R.layout.item_row, results, false)
                 v.findViewById<TextView>(R.id.rowName).text = item.name
                 v.findViewById<TextView>(R.id.rowRemarks).text = item.remarks
+                val img = v.findViewById<ImageView>(R.id.rowImg)
+                if (item.pic.isNotEmpty()) {
+                    scope.launch {
+                        val bmp = Cfg.fetchBitmap(item.pic)
+                        if (bmp != null && isAdded) img.setImageBitmap(bmp)
+                    }
+                }
                 v.setOnClickListener { push(item) }
                 results.addView(v)
             }
