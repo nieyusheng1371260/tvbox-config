@@ -1,6 +1,6 @@
 {
   "qkey": "（在这里填通义千问key，仓库里已填）",
-  "gtoken": "（不用填，GitHub token 只放手机，避免被 GitHub 自动吊销）",
+  "gtoken": "ENC:EQ9ZGxQOK11WEmxQCCJ6L3Y2eD0EaiZ7WnUTRywtGxEpMwJ0fxR5VHQrWSZFBVghAGgGQRMACQRBCUs9LC4ZG1EzWytNNmAgcClgPkwLJnJVYSFrJzRlOTUvJ1R1",
   "owner": "zxlik",
   "repo": "tvbox-config"
 }
