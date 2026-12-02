@@ -25,6 +25,7 @@ class FindFragment : Fragment() {
     private val recorder = WavRecorder()
     private val scope = MainScope()
     private var pressing = false
+    private var currentList: List<Item> = emptyList()
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
@@ -92,6 +93,7 @@ class FindFragment : Fragment() {
 
     private suspend fun showRows(list: List<Item>, name: String, hint: String) {
         val ctx = context ?: return
+        currentList = list
         val show = if (list.isEmpty()) listOf(Item(name, "", "", "", "")) else list
         if (list.isEmpty()) setStatus("没找到，直接加进去（电视端会自己找）")
         else setStatus("找到 ${show.size} 个，点一下就能上看")
@@ -108,25 +110,29 @@ class FindFragment : Fragment() {
                     if (bmp != null) img.setImageBitmap(bmp)
                 }
             }
-            v.setOnClickListener { push(item) }
+            v.setOnClickListener { onPick(item) }
             results.addView(v)
         }
     }
 
-    private fun push(item: Item) {
-        if (Cfg.getToken(requireContext()).isEmpty()) {
-            setStatus("先去“设置”页填 GitHub Token"); return
-        }
-        setStatus("正在加入首页…")
+    /** 点一下：先把剧解析好（详情/海报/直连播放源），再推到首页第一 */
+    private fun onPick(item: Item) {
+        setStatus("正在解析《${item.name}》…")
         scope.launch {
+            var pinned = Api.resolveBest(item.name, currentList)
+            if (pinned == null) pinned = Api.resolveBest(item.name, Api.search(item.name))
+            if (pinned == null) {
+                setStatus("没找到能直接播的源，换个说法或换部剧试试"); return@launch
+            }
+            setStatus("正在把《${pinned.name}》加入首页…")
             val err = Api.push(
                 Cfg.getToken(requireContext()),
                 Cfg.getOwner(requireContext()),
                 Cfg.getRepo(requireContext()),
-                item
+                pinned
             )
             if (err == null) {
-                setStatus("✅ 已加入！到电视上重新打开 App，第一个就是它")
+                setStatus("✅ 已加入！到电视上重新打开 App，第一个就是《${pinned.name}》")
                 results.removeAllViews()
             } else {
                 setStatus("加入失败：$err")
