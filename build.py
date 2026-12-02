@@ -816,7 +816,7 @@ def main() -> int:
     if vc.exists():
         try:
             raw_cfg = json.loads(vc.read_text(encoding="utf-8"))
-            for k in ("qkey", "gtoken"):
+            for k in ("qkey", "gtoken", "oss_ak", "oss_sk"):
                 v = raw_cfg.get(k)
                 if v and not str(v).startswith("ENC:"):
                     raw_cfg[k] = obfuscate(v)
