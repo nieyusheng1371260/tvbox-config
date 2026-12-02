@@ -101,10 +101,11 @@ class FindFragment : Fragment() {
             v.findViewById<TextView>(R.id.rowName).text = item.name
             v.findViewById<TextView>(R.id.rowRemarks).text = item.remarks
             val img = v.findViewById<ImageView>(R.id.rowImg)
-            if (item.pic.isNotEmpty()) {
-                scope.launch {
-                    val bmp = Cfg.fetchBitmap(item.pic)
-                    if (bmp != null && isAdded) img.setImageBitmap(bmp)
+            scope.launch {
+                val url = item.pic.ifEmpty { Api.detailPic(item.cms, item.sid) }
+                if (url.isNotEmpty() && isAdded) {
+                    val bmp = Cfg.fetchBitmap(url)
+                    if (bmp != null) img.setImageBitmap(bmp)
                 }
             }
             v.setOnClickListener { push(item) }
