@@ -23,7 +23,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:hint="GitHub Token"
+            android:hint="GitHub Token（留空=用默认）"
             android:inputType="textPassword"
             android:textSize="15sp" />
 
@@ -43,11 +43,19 @@
             android:hint="仓库名（默认 tvbox-config）"
             android:textSize="15sp" />
 
+        <Button
+            android:id="@+id/resetBtn"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="恢复默认（清掉手机里存的旧 token）"
+            android:textSize="16sp" />
+
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:text="平时不用管：App 每次打开会自动从仓库拉最新配置。这里仅作兜底。"
+            android:text="平时不用管：App 每次打开会自动从仓库拉最新配置。这里仅作兜底/修正。"
             android:textColor="#666"
             android:textSize="13sp" />
     </LinearLayout>
