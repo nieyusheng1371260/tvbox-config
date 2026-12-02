@@ -802,6 +802,15 @@ def main() -> int:
         (DIST / "voice.html").write_text(vh.read_text(encoding="utf-8"), encoding="utf-8")
         log("[done] 发布 voice.html")
 
+    # 小工具（如凭据加密页）
+    for extra in ("tools/encrypt.html",):
+        src = ROOT / extra
+        if src.exists():
+            dst = DIST / extra
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_text(src.read_text(encoding="utf-8"), encoding="utf-8")
+            log(f"[done] 发布 {extra}")
+
     # 语音 APK 用的远程配置（发布前把 key 自动“加密”，App 端解密）
     vc = ROOT / "voice-config.json"
     if vc.exists():
