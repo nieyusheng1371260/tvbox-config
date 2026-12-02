@@ -41,6 +41,12 @@ object Oss {
         }
     }
 
+    /** 由云端配置覆盖凭据（留空则保留原值） */
+    fun setCreds(a: String, s: String) {
+        if (a.isNotEmpty()) ak = a
+        if (s.isNotEmpty()) sk = s
+    }
+
     private fun gmt(): String {
         val f = SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss 'GMT'", Locale.US)
         f.timeZone = TimeZone.getTimeZone("GMT")
