@@ -1,6 +1,8 @@
 package com.oldwhh.voicefind
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -34,6 +36,22 @@ object Cfg {
 
     fun save(ctx: Context, k: String, v: String) {
         prefs(ctx).edit().putString(k, v).apply()
+    }
+
+    /** 下载海报图（搜索结果展示用） */
+    suspend fun fetchBitmap(url: String): Bitmap? = withContext(Dispatchers.IO) {
+        if (url.isEmpty()) return@withContext null
+        try {
+            val req = Request.Builder().url(url).addHeader("User-Agent", "Mozilla/5.0").build()
+            okhttp3.OkHttpClient.Builder().connectTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
+                .readTimeout(15, java.util.concurrent.TimeUnit.SECONDS).build()
+                .newCall(req).execute().use { r ->
+                val bytes = r.body?.bytes() ?: return@use null
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            }
+        } catch (e: Exception) {
+            null
+        }
     }
 
     /** XOR + Base64，和构建脚本里的算法一致 */
