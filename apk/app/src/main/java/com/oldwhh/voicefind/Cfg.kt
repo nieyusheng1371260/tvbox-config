@@ -88,10 +88,19 @@ object Cfg {
                 if (o.optString("gtoken").isNotEmpty()) {
                     val v = deobfuscate(o.getString("gtoken")); e.putString("gtoken", v)
                 }
-                // GitHub token 只放手机，不进公开仓库（公开会被 GitHub 自动吊销）
+                if (o.optString("oss_ak").isNotEmpty()) {
+                    e.putString("oss_ak", deobfuscate(o.getString("oss_ak")))
+                }
+                if (o.optString("oss_sk").isNotEmpty()) {
+                    e.putString("oss_sk", deobfuscate(o.getString("oss_sk")))
+                }
                 if (o.optString("owner").isNotEmpty()) e.putString("owner", o.getString("owner"))
                 if (o.optString("repo").isNotEmpty()) e.putString("repo", o.getString("repo"))
                 e.apply()
+                com.oldwhh.voicefind.Oss.setCreds(
+                    prefs(ctx).getString("oss_ak", "") ?: "",
+                    prefs(ctx).getString("oss_sk", "") ?: ""
+                )
                 true
             }
         } catch (e: Exception) {
