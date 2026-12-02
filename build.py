@@ -599,6 +599,18 @@ def resolve_home_shows(home_path, cms_list, budget=240, max_cms=8):
         if not name:
             continue
         hint = item.get("hint") or ""
+        # App 已经解析好的成品：直接采用（不再二次解析）
+        if item.get("pinned") and item.get("play_url"):
+            out.append({
+                "vod_id": item.get("vod_id") or "",
+                "vod_name": item.get("name") or name,
+                "vod_pic": item.get("pic") or "",
+                "vod_remarks": item.get("remarks") or "",
+                "vod_play_from": item.get("play_from") or "线路",
+                "vod_play_url": item.get("play_url") or "",
+            })
+            report.append(f"- {name} -> ✅ 已解析（App 直推）")
+            continue
         found = None
         if time.time() - start < budget:
             best, best_s, best_cms = None, -1e9, None
