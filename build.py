@@ -808,8 +808,9 @@ def main() -> int:
         try:
             raw_cfg = json.loads(vc.read_text(encoding="utf-8"))
             for k in ("qkey", "gtoken"):
-                if raw_cfg.get(k):
-                    raw_cfg[k] = obfuscate(raw_cfg[k])
+                v = raw_cfg.get(k)
+                if v and not str(v).startswith("ENC:"):
+                    raw_cfg[k] = obfuscate(v)
             write_json(DIST / "cfg-x7k9m2q8.json", raw_cfg)
             log("[done] 发布 cfg-x7k9m2q8.json（key 已加密）")
         except Exception as exc:
