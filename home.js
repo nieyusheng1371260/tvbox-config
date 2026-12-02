@@ -10,7 +10,6 @@ const HOME_DATA = OSS_BASE + 'home-data.json';
 const HOME_DATA_FB = BASE + 'home-data.json';
 const HOME_JSON = BASE + 'home.json';
 // 手机 App 直写的置顶列表（秒级生效）
-const OSS_BASE = 'https://whhold.oss-cn-beijing.aliyuncs.com/';
 const PINNED = OSS_BASE + 'pinned.json';
 // 采集站列表：构建时生成并内嵌（仅回退路径使用）
 const BUILTIN_CMS = /*__CMS__*/[];
