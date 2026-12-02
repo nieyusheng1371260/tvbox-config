@@ -48,12 +48,11 @@ object Cfg {
                 if (!resp.isSuccessful) return@withContext false
                 val o = JSONObject(resp.body?.string() ?: "{}")
                 val e = prefs(ctx).edit()
+                // 千问 key 可以远程（不会被自动吊销）
                 if (o.optString("qkey").isNotEmpty()) {
                     val v = deobfuscate(o.getString("qkey")); e.putString("qkey", v)
                 }
-                if (o.optString("gtoken").isNotEmpty()) {
-                    val v = deobfuscate(o.getString("gtoken")); e.putString("gtoken", v)
-                }
+                // GitHub token 只放手机，不进公开仓库（公开会被 GitHub 自动吊销）
                 if (o.optString("owner").isNotEmpty()) e.putString("owner", o.getString("owner"))
                 if (o.optString("repo").isNotEmpty()) e.putString("repo", o.getString("repo"))
                 e.apply()
