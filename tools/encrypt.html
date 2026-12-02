@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>凭据加密小工具</title>
+<style>
+  body{font-family:-apple-system,"PingFang SC",sans-serif;max-width:640px;margin:24px auto;padding:0 16px;font-size:18px}
+  h1{font-size:24px} textarea{width:100%;height:110px;font-size:16px;padding:10px;box-sizing:border-box}
+  button{font-size:20px;padding:14px;margin-top:10px;width:100%;border:0;border-radius:10px;background:#1a73e8;color:#fff}
+  .out{background:#f4f6f8;border-radius:10px;padding:12px;word-break:break-all;font-size:15px;min-height:40px}
+  .tip{color:#888;font-size:14px}
+</style>
+</head>
+<body>
+  <h1>凭据加密小工具</h1>
+  <p class="tip">把明文 token / key 粘进来，生成密文，再填回仓库的 voice-config.json。全程在本机浏览器完成，不上传。</p>
+  <textarea id="in" placeholder="粘贴明文，如 github_pat_... 或 sk-..."></textarea>
+  <button onclick="doEnc()">生成密文</button>
+  <p>密文：</p>
+  <div class="out" id="out">（点上面按钮）</div>
+  <p class="tip">算法和构建脚本一致（XOR + Base64），App 会自动解密。</p>
+<script>
+// 必须和 build.py 里的 _CFG_SALT 保持一致
+const SALT = "vf-salt-7f3a9c1e5b2d48a6c3e1";
+function enc(text) {
+  const b = new TextEncoder().encode(text);
+  const s = new TextEncoder().encode(SALT);
+  const out = new Uint8Array(b.length);
+  for (let i = 0; i < b.length; i++) out[i] = b[i] ^ s[i % s.length];
+  let bin = "";
+  for (let i = 0; i < out.length; i++) bin += String.fromCharCode(out[i]);
+  return "ENC:" + btoa(bin);
+}
+function doEnc() {
+  const t = document.getElementById("in").value.trim();
+  document.getElementById("out").textContent = t ? enc(t) : "（先输入明文）";
+}
+</script>
+</body>
+</html>
