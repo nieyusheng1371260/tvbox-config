@@ -12,8 +12,23 @@ object Cfg {
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("voice", Context.MODE_PRIVATE)
 
+    private var cachedDefaultToken: String? = null
+
     fun getKey(ctx: Context) = prefs(ctx).getString("qkey", "") ?: ""
-    fun getToken(ctx: Context) = prefs(ctx).getString("gtoken", "") ?: ""
+
+    /** 手机上填的优先；没填就用打包进 APK 的默认 token（assets/token.txt） */
+    fun getToken(ctx: Context): String {
+        val v = prefs(ctx).getString("gtoken", "") ?: ""
+        if (!v.isBlank()) return v
+        if (cachedDefaultToken == null) {
+            cachedDefaultToken = try {
+                ctx.assets.open("token.txt").bufferedReader().use { it.readText().trim() }
+            } catch (e: Exception) {
+                ""
+            }
+        }
+        return cachedDefaultToken ?: ""
+    }
     fun getOwner(ctx: Context) = (prefs(ctx).getString("owner", "") ?: "").ifEmpty { "zxlik" }
     fun getRepo(ctx: Context) = (prefs(ctx).getString("repo", "") ?: "").ifEmpty { "tvbox-config" }
 
