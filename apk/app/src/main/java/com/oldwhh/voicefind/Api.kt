@@ -285,4 +285,7 @@ object Api {
                 "出错：" + (e.message ?: e.toString())
             }
         }
+
+    /** 秒级：直接写 OSS（盒子读 OSS），GitHub 那份作备份 */
+    suspend fun pushFast(p: Pinned): String? = Oss.pushFirst(p)
 }
