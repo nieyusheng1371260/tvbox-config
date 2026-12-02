@@ -18,6 +18,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        com.oldwhh.voicefind.Oss.init(this)
 
         val pager = findViewById<ViewPager2>(R.id.pager)
         pager.adapter = object : FragmentStateAdapter(this) {
