@@ -15,13 +15,24 @@ import org.json.JSONObject
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
+/** 搜索结果（只有名字，没海报） */
 data class Item(
     val name: String,
     val pic: String,
     val remarks: String,
     val sid: String,
-    val cms: String,
-    val hint: String = ""
+    val cms: String
+)
+
+/** 已解析好的剧（App 端直接推这个，构建不再二次解析） */
+data class Pinned(
+    val name: String,
+    val pic: String,
+    val remarks: String,
+    val playFrom: String,
+    val playUrl: String,
+    val sid: String,
+    val cms: String
 )
 
 object Api {
@@ -42,13 +53,11 @@ object Api {
 
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
 
-    // 通用客户端（写库/千问）
     private val client = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
         .build()
 
-    // 搜索专用：短超时，避免卡太久
     private val searchClient = OkHttpClient.Builder()
         .connectTimeout(5, TimeUnit.SECONDS)
         .readTimeout(8, TimeUnit.SECONDS)
@@ -115,19 +124,81 @@ object Api {
         }
     }
 
-    /** 取某部剧的海报（搜索接口不返回图，要拉详情） */
-    suspend fun detailPic(cms: String, sid: String): String = withContext(Dispatchers.IO) {
+    /** 取某部剧的详情（海报、播放地址在这里） */
+    private suspend fun detail(cms: String, sid: String): JSONObject? = withContext(Dispatchers.IO) {
         try {
             val url = cms + "?ac=detail&ids=" + URLEncoder.encode(sid, "UTF-8")
             val req = Request.Builder().url(url).addHeader("User-Agent", "Mozilla/5.0").build()
-            searchClient.newCall(req).execute().use { r ->
-                if (!r.isSuccessful) return@use ""
-                val arr = JSONObject(r.body?.string() ?: "{}").optJSONArray("list") ?: return@use ""
-                if (arr.length() == 0) "" else arr.getJSONObject(0).optString("vod_pic")
+            searchClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@use null
+                val arr = JSONObject(resp.body?.string() ?: "{}").optJSONArray("list") ?: return@use null
+                if (arr.length() == 0) null else arr.getJSONObject(0)
             }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /** 这个播放地址能不能直接播（直链/龸8，而不是播放器网页） */
+    private suspend fun isDirectUrl(url: String): Boolean {
+        if (url.isEmpty()) return false
+        if (!url.startsWith("http")) return false
+        val p = url.substringBefore("?").lowercase()
+        if (p.endsWith(".m3u8") || p.endsWith(".mp4") || p.endsWith(".mkv") || p.endsWith(".flv")
+            || p.endsWith(".ts") || p.endsWith(".avi") || p.endsWith(".mov") || p.endsWith(".m4v")
+        ) return true
+        return try {
+            val req = Request.Builder().url(url)
+                .addHeader("User-Agent", "Mozilla/5.0")
+                .addHeader("Range", "bytes=0-2048").build()
+            client.newCall(req).execute().use { r ->
+                val ct = (r.header("Content-Type") ?: "").lowercase()
+                val bytes = r.body?.bytes() ?: byteArrayOf()
+                ct.contains("mpegurl") || ct.contains("video") || String(bytes, Charsets.US_ASCII).startsWith("﻿#EXTM3U")
+            }
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /** 只取海报地址（搜索结果不返回图） */
+    suspend fun detailPic(cms: String, sid: String): String = withContext(Dispatchers.IO) {
+        try {
+            val d = detail(cms, sid) ?: return@withContext ""
+            d.optString("vod_pic")
         } catch (e: Exception) {
             ""
         }
+    }
+
+    /** 从详情里挑一条能直接播的线路 */
+    private suspend fun pickDirectLine(d: JSONObject): Pair<String, String>? {
+        val frm = d.optString("vod_play_from").split("$$$")
+        val urls = d.optString("vod_play_url").split("$$$")
+        for (i in frm.indices) {
+            val group = urls.getOrNull(i) ?: continue
+            val eps = group.split("#").filter { it.isNotEmpty() }
+            if (eps.isEmpty()) continue
+            val first = eps[0].split("$").last()
+            if (isDirectUrl(first)) return frm[i] to group
+        }
+        return null
+    }
+
+    /** 逐个候选找一部"名字对得上 + 有海报 + 有直连播放源"的剧 */
+    suspend fun resolveBest(query: String, items: List<Item>): Pinned? = coroutineScope {
+        val cands = items.take(6).map { item ->
+            async {
+                val d = detail(item.cms, item.sid) ?: return@async null
+                val name = d.optString("vod_name")
+                // 名字对不上（采集站数据错乱）就跳过
+                if (!(name.contains(query) || query.contains(name))) return@async null
+                val pic = d.optString("vod_pic")
+                val line = pickDirectLine(d) ?: return@async null
+                Pinned(name, pic, d.optString("vod_remarks"), line.first, line.second, item.sid, item.cms)
+            }
+        }.awaitAll()
+        cands.firstOrNull { it != null }
     }
 
     /** 给结果打分：精确同名 > 前缀 > 包含；电视剧(带“集”)优先于电影(正片) */
@@ -146,7 +217,6 @@ object Api {
         return s
     }
 
-    /** 搜剧，最多 5 个，按评分排序（老剧/电视剧优先） */
     suspend fun search(wd: String): List<Item> = coroutineScope {
         val results = CMS.take(5).map { async { searchCms(it, wd) } }.awaitAll()
         val seen = HashSet<String>()
@@ -161,8 +231,8 @@ object Api {
         scored.take(5).map { it.second }
     }
 
-    /** 把剧写到 home.json 首位；返回 null 表示成功，否则返回错误信息 */
-    suspend fun push(token: String, owner: String, repo: String, item: Item): String? =
+    /** 把解析好的剧写到 home.json 首位（标记 pinned，构建直接采用） */
+    suspend fun push(token: String, owner: String, repo: String, p: Pinned): String? =
         withContext(Dispatchers.IO) {
             try {
                 val api = "https://api.github.com/repos/$owner/$repo/contents/home.json"
@@ -180,20 +250,26 @@ object Api {
                     val kept = JSONArray()
                     for (i in 0 until old.length()) {
                         val x = old.getJSONObject(i)
-                        if (x.optString("vod_id") != item.sid) kept.put(x)
+                        if (x.optString("vod_id") != "${p.cms}|${p.sid}") kept.put(x)
                     }
-                    val row = JSONObject().put("name", item.name).put("hint", item.hint)
-                    if (item.sid.isNotEmpty()) {
-                        row.put("vod_id", item.sid)
-                        row.put("cms", item.cms)
-                    }
-                    val newList = JSONArray().put(row as Any)
-                    for (i in 0 until kept.length()) newList.put(kept.get(i) as Any)
+                    // 成品条目：带 pic/play_url + pinned 标记，构建直接采用
+                    val row = JSONObject()
+                        .put("name", p.name)
+                        .put("hint", "")
+                        .put("pic", p.pic)
+                        .put("remarks", p.remarks)
+                        .put("play_from", p.playFrom)
+                        .put("play_url", p.playUrl)
+                        .put("vod_id", "${p.cms}|${p.sid}")
+                        .put("cms", p.cms)
+                        .put("pinned", true)
+                    val newList = JSONArray().put(row)
+                    for (i in 0 until kept.length()) newList.put(kept.get(i))
                     while (newList.length() > 30) newList.remove(newList.length() - 1)
-                    content.put("list", newList as Any)
+                    content.put("list", newList)
 
                     val body = JSONObject()
-                        .put("message", "voice push: " + item.name)
+                        .put("message", "voice push: " + p.name)
                         .put("content", Base64.encodeToString(content.toString().toByteArray(Charsets.UTF_8), Base64.NO_WRAP))
                         .put("sha", cur.getString("sha"))
                     val put = Request.Builder().url(api)
