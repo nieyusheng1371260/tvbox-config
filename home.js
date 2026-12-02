@@ -4,7 +4,10 @@
 import {Spider} from 'catvod';
 
 const BASE = 'https://zxlik.github.io/tvbox-config/';
-const HOME_DATA = BASE + 'home-data.json';
+//  OSS：构建同步，国内直连，优先读这里
+const OSS_BASE = 'https://whhold.oss-cn-beijing.aliyuncs.com/';
+const HOME_DATA = OSS_BASE + 'home-data.json';
+const HOME_DATA_FB = BASE + 'home-data.json';
 const HOME_JSON = BASE + 'home.json';
 // 手机 App 直写的置顶列表（秒级生效）
 const OSS_BASE = 'https://whhold.oss-cn-beijing.aliyuncs.com/';
@@ -108,12 +111,17 @@ export default class ClassicSpider extends Spider {
 
     async getHomeData() {
         if (this._data) return this._data;
-        try {
-            const d = await this.net.json(HOME_DATA + '?t=' + Date.now());
-            this._data = (d && Array.isArray(d.list)) ? d.list : null;
-        } catch (e) {
-            this._data = null;
+        // 先 OSS，失败回退 Pages
+        for (const url of [HOME_DATA, HOME_DATA_FB]) {
+            try {
+                const d = await this.net.json(url + '?t=' + Date.now());
+                if (d && Array.isArray(d.list) && d.list.length) {
+                    this._data = d.list;
+                    break;
+                }
+            } catch (e) {}
         }
+        if (!this._data) this._data = null;
         return this._data;
     }
 
