@@ -49,6 +49,19 @@ jobs:
           test -s dist/config.lite.json
           cat dist/summary.md
 
+      - name: 同步到 OSS（可选，需 Secrets: OSS_AK / OSS_SK）
+        continue-on-error: true
+        env:
+          OSS_AK: ${{ secrets.OSS_AK }}
+          OSS_SK: ${{ secrets.OSS_SK }}
+        run: |
+          if [ -z "$OSS_AK" ] || [ -z "$OSS_SK" ]; then
+            echo "未配置 OSS_AK/OSS_SK，跳过 OSS 同步"
+            exit 0
+          fi
+          pip install -q oss2
+          python tools/oss_upload.py
+
       - uses: actions/configure-pages@v5
 
       - uses: actions/upload-pages-artifact@v3
