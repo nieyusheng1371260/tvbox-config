@@ -35,6 +35,7 @@ ROOT = Path(__file__).resolve().parent
 DIST = ROOT / "dist"
 UPSTREAMS_FILE = ROOT / "upstreams.txt"
 UPSTREAMS_ADULT_FILE = ROOT / "upstreams-adult.txt"
+UPSTREAMS_PAN_FILE = ROOT / "upstreams-pan.txt"
 LOCAL_SOURCES_FILE = ROOT / "local_sources.json"
 FILTER_FILE = ROOT / "filter.json"
 
@@ -48,6 +49,7 @@ OUTPUTS = [
     ("config.lite.json", "lite"),
     ("config.self.json", "self"),
     ("config.adult.json", "adult"),
+    ("config.pan.json", "pan"),
 ]
 
 # 探测时不校验证书（模拟 App 的宽容策略，避免误杀自签/过期证书的源）
@@ -213,7 +215,7 @@ def site_key(site: dict) -> str:
 
 
 def empty_raw():
-    return {"sites": [], "parses": [], "rules": [], "flags": {}, "doh": {}, "ads": []}
+    return {"sites": [], "parses": [], "rules": [], "flags": {}, "doh": {}, "ads": [], "spider": ""}
 
 
 # 语音配置混淆：密钥发布到 Pages 前自动“加密”（XOR + Base64），App 端解密
@@ -339,6 +341,7 @@ def collect(upstreams):
         "flags": flags,
         "doh": doh,
         "ads": ads,
+        "spider": spider,
     }, report
 
 
@@ -670,8 +673,8 @@ def resolve_home_shows(home_path, cms_list, budget=240, max_cms=8):
     return out, report
 
 
-def make_config(psites, raw):
-    return {
+def make_config(psites, raw, include_spider=False):
+    cfg = {
         "sites": psites,
         "lives": [],
         "parses": raw["parses"],
@@ -680,6 +683,9 @@ def make_config(psites, raw):
         "doh": raw["doh"],
         "ads": raw["ads"],
     }
+    if include_spider and raw.get("spider"):
+        cfg["spider"] = raw["spider"]
+    return cfg
 
 
 def write_json(path: Path, obj) -> None:
@@ -700,8 +706,9 @@ def merge_raw(raw_g, raw_a):
 def main() -> int:
     general = load_upstreams(UPSTREAMS_FILE)
     adult = load_upstreams(UPSTREAMS_ADULT_FILE)
-    if not general and not adult:
-        log("[warn] upstreams.txt / upstreams-adult.txt 都没有可用地址。")
+    pan = load_upstreams(UPSTREAMS_PAN_FILE)
+    if not general and not adult and not pan:
+        log("[warn] 三个上游文件都没有可用地址。")
 
     common, profiles = load_config()
 
@@ -723,6 +730,8 @@ def main() -> int:
     # 允许清单里的源（如首页源）不进成人池
     sites_a = [s for s in sites_a if not is_allow(s)]
 
+    raw_p, report_p = collect(pan) if pan else (empty_raw(), [])
+    raw_p, report_p = collect(pan) if pan else (empty_raw(), [])
     raw = merge_raw(raw_g, raw_a)
     report = report_g + report_a
     dropped = dropped_g + dropped_a
@@ -759,6 +768,11 @@ def main() -> int:
         if profile is None:
             log(f"[warn] filter.json 缺少 profile: {pname}")
             continue
+        if pname == "pan":
+            # 网盘源：type3 爬虫源，原样保留（不做直连/健康检查），保留 jar
+            prof = dict(profile)
+            results[pname] = apply_profile(raw_p["sites"], prof)
+            continue
         if pname == "adult":
             # 成人上游的源全部保留；再从通用池里挑命中关键词的
             kw = [k.lower() for k in (profile.get("only_keywords") or []) if k]
@@ -776,7 +790,9 @@ def main() -> int:
 
     for fname, pname in OUTPUTS:
         if pname in results:
-            write_json(DIST / fname, make_config(results[pname], raw))
+            src = raw_p if pname == "pan" else raw
+            write_json(DIST / fname,
+                       make_config(results[pname], src, include_spider=(pname == "pan"))
             log(f"[done] {fname}={len(results[pname])} 站点")
 
     # 兼容旧地址：config.json = 自用版
