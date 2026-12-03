@@ -144,10 +144,15 @@ class FindFragment : Fragment() {
             val img = v.findViewById<ImageView>(R.id.rowImg)
             scope.launch {
                 val url = item.pic.ifEmpty { Api.detailPic(item.cms, item.sid) }
-                if (url.isNotEmpty() && isAdded) {
-                    val bmp = Cfg.poster(ctx, url, item.sid.ifEmpty { item.name })
-                    if (bmp != null) img.setImageBitmap(bmp)
+                var bmp = if (url.isNotEmpty() && isAdded) Cfg.poster(ctx, url, item.sid.ifEmpty { item.name }, item.cms, item.sid) else null
+                // 这张图床挂了 → 同一部剧换个源要张海报
+                if (bmp == null && isAdded) {
+                    for (alt in show.filter { it.sid.isNotEmpty() && it.sid != item.sid }.take(4)) {
+                        val b = Cfg.poster(ctx, "", item.sid.ifEmpty { item.name }, alt.cms, alt.sid)
+                        if (b != null) { bmp = b; break }
+                    }
                 }
+                if (bmp != null) img.setImageBitmap(bmp)
             }
             v.alpha = 0f
             v.translationY = 90f
@@ -155,6 +160,23 @@ class FindFragment : Fragment() {
             results.addView(v)
             v.animate().alpha(1f).translationY(0f).setDuration(380)
                 .setStartDelay(i * 90L).start()
+        }
+        autoPushFirst(show)
+    }
+
+    /** 自动把第一个能直接播的结果推到电视首页（老人不用选） */
+    private fun autoPushFirst(list: List<Item>) {
+        val first = list.firstOrNull { it.sid.isNotEmpty() } ?: return
+        setStatusAnim("正在把《${first.name}》放到首页…")
+        scope.launch {
+            var pinned = Api.resolveBest(first.name, currentList)
+            if (pinned == null) pinned = Api.resolveBest(first.name, Api.search(first.name))
+            if (pinned == null) { setStatusAnim("《${first.name}》没找到能直接播的源"); return@launch }
+            showSearching("正在放入首页…")
+            val err = Api.pushFast(pinned)
+            hideSearching()
+            setStatusAnim(if (err == null) "✅ 已放到首页：《${pinned.name}》"
+            else "加入失败：$err")
         }
     }
 
