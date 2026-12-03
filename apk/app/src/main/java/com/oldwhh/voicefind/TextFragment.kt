@@ -19,6 +19,7 @@ class TextFragment : Fragment() {
 
     private lateinit var status: TextView
     private lateinit var results: LinearLayout
+    private lateinit var searching: View
     private val scope = MainScope()
     private var currentList: List<Item> = emptyList()
 
@@ -29,26 +30,57 @@ class TextFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         status = view.findViewById(R.id.tStatus)
         results = view.findViewById(R.id.tResults)
+        searching = view.findViewById(R.id.tSearching)
         val input = view.findViewById<EditText>(R.id.tInput)
 
+        setStatusAnim("输入剧名，点下面按钮")
         view.findViewById<Button>(R.id.tBtn).setOnClickListener {
             val t = input.text.toString().trim()
-            if (t.isEmpty()) { setStatus("先输入剧名"); return@setOnClickListener }
-            setStatus("正在找《$t》…")
-            scope.launch { showRows(Api.search(t), t) }
+            if (t.isEmpty()) { setStatusAnim("先输入剧名"); return@setOnClickListener }
+            doSearch(t)
         }
     }
 
-    private fun setStatus(t: String) { if (isAdded) status.text = t }
+    private fun setStatusAnim(t: String) {
+        if (!isAdded) return
+        status.text = t
+        status.alpha = 0f
+        status.scaleX = 0.6f
+        status.scaleY = 0.6f
+        status.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(280).start()
+    }
+
+    private fun showSearching(t: String) {
+        (searching.findViewById<TextView>(R.id.tSearchingText)).text = t
+        if (searching.visibility != View.VISIBLE) {
+            searching.visibility = View.VISIBLE
+            searching.alpha = 0f
+            searching.animate().alpha(1f).setDuration(200).start()
+        }
+    }
+
+    private fun hideSearching() {
+        searching.animate().alpha(0f).setDuration(180).withEndAction {
+            searching.visibility = View.GONE
+        }.start()
+    }
+
+    private fun doSearch(text: String) {
+        showSearching("正在找《$text》…")
+        scope.launch {
+            val list = Api.search(text)
+            currentList = list
+            hideSearching()
+            setStatusAnim(if (list.isEmpty()) "没找到，换个说法" else "找到了！点一张就能上看")
+            showRows(list, text)
+        }
+    }
 
     private suspend fun showRows(list: List<Item>, name: String) {
         val ctx = context ?: return
-        currentList = list
-        val show = if (list.isEmpty()) listOf(Item(name, "", "", "", "")) else list
-        if (list.isEmpty()) setStatus("没找到，直接加进去（电视端会自己找）")
-        else setStatus("找到 ${show.size} 个，点一下就能上看")
         results.removeAllViews()
-        for (item in show) {
+        val show = if (list.isEmpty()) listOf(Item(name, "", "", "", "")) else list
+        for ((i, item) in show.withIndex()) {
             val v = LayoutInflater.from(ctx).inflate(R.layout.item_row, results, false)
             v.findViewById<TextView>(R.id.rowName).text = item.name
             v.findViewById<TextView>(R.id.rowRemarks).text = item.remarks
@@ -60,18 +92,22 @@ class TextFragment : Fragment() {
                     if (bmp != null) img.setImageBitmap(bmp)
                 }
             }
+            v.alpha = 0f
+            v.translationY = 90f
             v.setOnClickListener { onPick(item) }
             results.addView(v)
+            v.animate().alpha(1f).translationY(0f).setDuration(380)
+                .setStartDelay(i * 90L).start()
         }
     }
 
     private fun onPick(item: Item) {
-        setStatus("正在解析《${item.name}》…")
+        setStatusAnim("正在解析《${item.name}…")
         scope.launch {
             var pinned = Api.resolveBest(item.name, currentList)
             if (pinned == null) pinned = Api.resolveBest(item.name, Api.search(item.name))
-            if (pinned == null) { setStatus("没找到能直接播的源，换个剧试试"); return@launch }
-            setStatus("正在把《${pinned.name}》加入首页…")
+            if (pinned == null) { setStatusAnim("没找到能直接播的源，换个剧试试"); return@launch }
+            showSearching("正在把《${pinned.name}》放到首页…")
             val err = Api.pushFast(pinned)
             val err2 = Api.push(
                 Cfg.getToken(requireContext()),
@@ -79,11 +115,12 @@ class TextFragment : Fragment() {
                 Cfg.getRepo(requireContext()),
                 pinned
             )
+            hideSearching()
             if (err == null) {
-                setStatus("✅ 已加入！最多等 1 分钟，重开电视 App 就是《${pinned.name}》")
+                setStatusAnim("✅ 已加入！重开电视 App 就是《${pinned.name}》")
                 results.removeAllViews()
             } else {
-                setStatus("加入失败：$err${if (err2 != null) " / $err2" else ""}")
+                setStatusAnim("加入失败：$err${if (err2 != null) " / $err2" else ""}")
             }
         }
     }
