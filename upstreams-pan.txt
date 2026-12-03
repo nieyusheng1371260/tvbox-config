@@ -1,0 +1,3 @@
+# 网盘专用上游：只进 config.pan.json（这类源是 type3 爬虫，需要带 jar，不做直连过滤/健康检查）
+# 每行一个，# 开头为注释。
+https://raw.githubusercontent.com/vbskycn/tvbox/main/ware%E4%BA%91%E7%9B%98.txt
