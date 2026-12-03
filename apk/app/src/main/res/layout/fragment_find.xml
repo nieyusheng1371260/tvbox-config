@@ -2,7 +2,7 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#f4f6f8">
+    android:background="#f7f8fa">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -11,20 +11,55 @@
         android:orientation="vertical"
         android:padding="20dp">
 
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="150dp">
+
+            <com.oldwhh.voicefind.WaveView
+                android:id="@+id/wave"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:id="@+id/searching"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:visibility="gone">
+
+                <ProgressBar
+                    android:layout_width="52dp"
+                    android:layout_height="52dp" />
+
+                <TextView
+                    android:id="@+id/searchingText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="14dp"
+                    android:text="正在找剧…"
+                    android:textSize="38sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </FrameLayout>
+
         <TextView
             android:id="@+id/status"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center"
-            android:minHeight="60dp"
-            android:text="按住下面按钮说话"
-            android:textSize="22sp" />
+            android:minHeight="70dp"
+            android:text="按住按钮说话"
+            android:textSize="40sp"
+            android:textStyle="bold" />
 
         <Button
             android:id="@+id/mic"
             android:layout_width="220dp"
             android:layout_height="220dp"
-            android:layout_marginTop="24dp"
+            android:layout_marginTop="10dp"
             android:backgroundTint="#1a73e8"
             android:text="🎤"
             android:textSize="96sp" />
@@ -33,9 +68,9 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:text="按住说话，松开识别"
+            android:text="按住说话，松开就开始找"
             android:textColor="#666"
-            android:textSize="18sp" />
+            android:textSize="26sp" />
 
         <LinearLayout
             android:id="@+id/results"
