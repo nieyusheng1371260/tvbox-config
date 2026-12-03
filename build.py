@@ -802,8 +802,8 @@ def main() -> int:
         (DIST / "voice.html").write_text(vh.read_text(encoding="utf-8"), encoding="utf-8")
         log("[done] 发布 voice.html")
 
-    # 小工具（如凭据加密页）
-    for extra in ("tools/encrypt.html",):
+    # 小工具/预览页
+    for extra in ("tools/encrypt.html", "ui/index.html", "ui/v1.html", "ui/v2.html", "ui/v3.html"):
         src = ROOT / extra
         if src.exists():
             dst = DIST / extra
