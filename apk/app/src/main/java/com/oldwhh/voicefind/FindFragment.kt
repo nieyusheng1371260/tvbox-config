@@ -8,6 +8,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -22,6 +23,9 @@ class FindFragment : Fragment() {
 
     private lateinit var status: TextView
     private lateinit var results: LinearLayout
+    private lateinit var wave: WaveView
+    private lateinit var searching: View
+    private lateinit var searchingText: TextView
     private val recorder = WavRecorder()
     private val scope = MainScope()
     private var pressing = false
@@ -34,7 +38,11 @@ class FindFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         status = view.findViewById(R.id.status)
         results = view.findViewById(R.id.results)
-        setStatus("按住按钮说话")
+        wave = view.findViewById(R.id.wave)
+        searching = view.findViewById(R.id.searching)
+        searchingText = view.findViewById(R.id.searchingText)
+
+        setStatusAnim("按住按钮说话")
 
         if (ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.RECORD_AUDIO)
             != PackageManager.PERMISSION_GRANTED
@@ -59,46 +67,77 @@ class FindFragment : Fragment() {
     override fun onRequestPermissionsResult(
         code: Int, perms: Array<out String>, grant: IntArray
     ) {
-        if (grant.isNotEmpty() && grant[0] == PackageManager.PERMISSION_GRANTED) setStatus("可以说话了")
-        else setStatus("没有麦克风权限")
+        if (grant.isNotEmpty() && grant[0] == PackageManager.PERMISSION_GRANTED) setStatusAnim("可以说话了")
+        else setStatusAnim("没有麦克风权限")
     }
 
-    private fun setStatus(t: String) { if (isAdded) status.text = t }
+    private fun setStatusAnim(t: String) {
+        if (!isAdded) return
+        status.text = t
+        status.alpha = 0f
+        status.scaleX = 0.6f
+        status.scaleY = 0.6f
+        status.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(280).start()
+    }
+
+    private fun showSearching(t: String) {
+        searchingText.text = t
+        if (searching.visibility != View.VISIBLE) {
+            searching.visibility = View.VISIBLE
+            searching.alpha = 0f
+            searching.animate().alpha(1f).setDuration(200).start()
+        }
+    }
+
+    private fun hideSearching() {
+        searching.animate().alpha(0f).setDuration(180).withEndAction {
+            searching.visibility = View.GONE
+        }.start()
+    }
 
     private fun startRec() {
-        if (Cfg.getKey(requireContext()).isEmpty()) { setStatus("先去“设置”页填通义千问 key"); return }
-        try { recorder.start(); setStatus("请说话…") } catch (e: Exception) {
-            setStatus("打不开麦克风：" + e.message)
+        if (Cfg.getKey(requireContext()).isEmpty()) { setStatusAnim("先去“设置”页填通义千问 key"); return }
+        try {
+            wave.visibility = View.VISIBLE
+            wave.alpha = 0f
+            wave.animate().alpha(1f).setDuration(200).start()
+            wave.start()
+            recorder.start()
+            setStatusAnim("请说话…")
+        } catch (e: Exception) {
+            setStatusAnim("打不开麦克风：" + e.message)
         }
     }
 
     private fun stopRec() {
-        setStatus("识别中…")
+        wave.stop()
+        wave.animate().alpha(0f).setDuration(200).withEndAction { wave.visibility = View.GONE }.start()
+        showSearching("正在听懂…")
         val wav = recorder.stop()
-        if (wav.size < 1000) { setStatus("没录到声音，再试一次"); return }
+        if (wav.size < 1000) { hideSearching(); setStatusAnim("没录到声音，再试一次"); return }
         scope.launch {
             try {
                 val (name, hint) = Api.qwenVoiceToName(Cfg.getKey(requireContext()), wav)
-                if (name.isEmpty()) { setStatus("没听出来，再说一次吧"); return@launch }
-                setStatus("正在找《$name》…")
-                showRows(Api.search(name), name, hint)
-            } catch (e: Exception) { setStatus("识别失败：" + e.message) }
+                if (name.isEmpty()) { hideSearching(); setStatusAnim("没听出来，再说一次吧"); return@launch }
+                showSearching("正在找《$name》…")
+                val list = Api.search(name)
+                currentList = list
+                hideSearching()
+                setStatusAnim(if (list.isEmpty()) "没找到，换个说法" else "找到了！点一张就能上看")
+                showRows(list, name, hint)
+            } catch (e: Exception) {
+                hideSearching(); setStatusAnim("识别失败：" + e.message)
+            }
         }
     }
 
-    private fun searchAndShow(text: String) {
-        setStatus("正在找《$text》…")
-        scope.launch { showRows(Api.search(text), text, "") }
-    }
+    private fun searchAndShow(text: String) { /* 打字页用，这里留空 */ }
 
     private suspend fun showRows(list: List<Item>, name: String, hint: String) {
         val ctx = context ?: return
-        currentList = list
-        val show = if (list.isEmpty()) listOf(Item(name, "", "", "", "")) else list
-        if (list.isEmpty()) setStatus("没找到，直接加进去（电视端会自己找）")
-        else setStatus("找到 ${show.size} 个，点一下就能上看")
         results.removeAllViews()
-        for (item in show) {
+        val show = if (list.isEmpty()) listOf(Item(name, "", "", "", "")) else list
+        for ((i, item) in show.withIndex()) {
             val v = LayoutInflater.from(ctx).inflate(R.layout.item_row, results, false)
             v.findViewById<TextView>(R.id.rowName).text = item.name
             v.findViewById<TextView>(R.id.rowRemarks).text = item.remarks
@@ -110,33 +149,36 @@ class FindFragment : Fragment() {
                     if (bmp != null) img.setImageBitmap(bmp)
                 }
             }
+            v.alpha = 0f
+            v.translationY = 90f
             v.setOnClickListener { onPick(item) }
             results.addView(v)
+            v.animate().alpha(1f).translationY(0f).setDuration(380)
+                .setStartDelay(i * 90L).start()
         }
     }
 
     /** 点一下：先把剧解析好（详情/海报/直连播放源），再推到首页第一 */
     private fun onPick(item: Item) {
-        setStatus("正在解析《${item.name}》…")
+        setStatusAnim("正在解析《${item.name}》…")
         scope.launch {
             var pinned = Api.resolveBest(item.name, currentList)
             if (pinned == null) pinned = Api.resolveBest(item.name, Api.search(item.name))
-            if (pinned == null) {
-                setStatus("没找到能直接播的源，换个说法或换部剧试试"); return@launch
-            }
-            setStatus("正在把《${pinned.name}》加入首页…")
-            val err = Api.pushFast(pinned)          // 先写 OSS（秒级）
+            if (pinned == null) { setStatusAnim("没找到能直接播的源，换个剧试试"); return@launch }
+            showSearching("正在把《${pinned.name}》加入首页…")
+            val err = Api.pushFast(pinned)
             val err2 = Api.push(
                 Cfg.getToken(requireContext()),
                 Cfg.getOwner(requireContext()),
                 Cfg.getRepo(requireContext()),
                 pinned
-            )                                        // 再写 GitHub（备份/全量重建）
+            )
+            hideSearching()
             if (err == null) {
-                setStatus("✅ 已加入！最多等 1 分钟，重开电视 App 就是《${pinned.name}》")
+                setStatusAnim("✅ 已加入！重开电视 App 就是《${pinned.name}》")
                 results.removeAllViews()
             } else {
-                setStatus("加入失败：$err${if (err2 != null) " / $err2" else ""}")
+                setStatusAnim("加入失败：$err${if (err2 != null) " / $err2" else ""}")
             }
         }
     }
