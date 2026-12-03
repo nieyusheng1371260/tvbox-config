@@ -39,9 +39,9 @@ class SettingsFragment : Fragment() {
         view.findViewById<View>(R.id.resetBtn).setOnClickListener {
             ctx.getSharedPreferences("voice", android.content.Context.MODE_PRIVATE)
                 .edit().clear().commit()
-            Toast.makeText(ctx, "已恢复默认，正在重新拉取…", Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx, "已恢复默认，正在从云端拉取…", Toast.LENGTH_SHORT).show()
             scope.launch {
-                Cfg.loadRemote(ctx)
+                Cfg.loadRemote(ctx, force = true)   // 强制重新拉两个 key
                 if (isAdded) {
                     qkey.setText(Cfg.getKey(ctx))
                     gtoken.setText("")
