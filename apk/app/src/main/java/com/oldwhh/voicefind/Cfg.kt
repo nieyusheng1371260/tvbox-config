@@ -54,6 +54,22 @@ object Cfg {
         }
     }
 
+    /** 海报缓存：先看本地，没有再下载并存起来（成功过一次就永远能显） */
+    suspend fun poster(ctx: Context, url: String, key: String): Bitmap? {
+        val dir = java.io.File(ctx.filesDir, "posters")
+        val f = java.io.File(dir, "$key.jpg")
+        if (f.exists()) {
+            BitmapFactory.decodeFile(f.absolutePath)?.let { return it }
+        }
+        val bmp = fetchBitmap(url) ?: return null
+        try {
+            if (!dir.exists()) dir.mkdirs()
+            f.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+        } catch (e: Exception) {
+        }
+        return bmp
+    }
+
     /** XOR + Base64，和构建脚本里的算法一致 */
     fun deobfuscate(s: String): String {
         if (!s.startsWith("ENC:")) return s
