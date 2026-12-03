@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>方案三 · 大图标卡片</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:#eef2f7;color:#10233b;
+    font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+  .top{font-size:46px;font-weight:800;text-align:center;padding:28px 16px 6px}
+  .sub{font-size:28px;color:#5b6b82;text-align:center;margin:0 0 12px}
+  .wrap{padding:18px}
+  .cards{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  .c{background:#fff;border-radius:26px;padding:22px 12px;text-align:center;
+     box-shadow:0 4px 16px rgba(20,50,90,.10);border:4px solid transparent}
+  .c:active{transform:scale(.97);border-color:#1a73e8}
+  .ic{font-size:92px;line-height:1}
+  .tx{font-size:34px;font-weight:800;margin-top:10px}
+  .hint{font-size:22px;color:#8794a8;margin-top:4px}
+  .banner{background:#1a73e8;color:#fff;border-radius:22px;padding:20px 24px;
+          font-size:32px;font-weight:800;display:flex;align-items:center;gap:14px;
+          margin-bottom:18px;box-shadow:0 6px 18px rgba(26,115,232,.30)}
+  .row{display:flex;align-items:center;gap:16px;background:#fff;border-radius:22px;
+       padding:22px;margin-bottom:16px;box-shadow:0 3px 12px rgba(20,50,90,.08)}
+  .row .ic{font-size:64px}
+  .row .nm{font-size:36px;font-weight:800}
+  .row .rm{font-size:24px;color:#8794a8;margin-top:4px}
+  .ep{display:flex;flex-wrap:wrap;gap:18px;justify-content:center;padding:8px 0 20px}
+  .ep div{width:110px;height:110px;border-radius:26px;background:#1a73e8;color:#fff;
+          display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:800;
+          box-shadow:0 6px 16px rgba(26,115,232,.28)}
+  .ep div:active{transform:scale(.95)}
+  .tip{position:fixed;bottom:16px;left:0;right:0;text-align:center;font-size:22px;color:#8794a8}
+  a{color:#1a73e8}
+</style>
+</head>
+<body>
+  <!-- 首页：图为主 -->
+  <div class="scr" id="s1">
+    <div class="top">想干什么？</div>
+    <div class="sub">点一个图</div>
+    <div class="wrap">
+      <div class="cards">
+        <div class="c" onclick="go(2)"><div class="ic">🎤</div><div class="tx">说话找剧</div><div class="hint">按住说</div></div>
+        <div class="c" onclick="go(2)"><div class="ic">⌨️</div><div class="tx">打字找剧</div><div class="hint">不会说就打字</div></div>
+        <div class="c" onclick="go(3)"><div class="ic">📺</div><div class="tx">接着看</div><div class="hint">上次看到哪</div></div>
+        <div class="c" onclick="go(2)"><div class="ic">❤️</div><div class="tx">收藏</div><div class="hint">你喜欢的</div></div>
+      </div>
+    </div>
+    <div class="tip">不认字也能用 · 看图点</div>
+  </div>
+
+  <!-- 结果：横向大卡 -->
+  <div class="scr" id="s2" style="display:none">
+    <div class="banner">🔍 找到了</div>
+    <div class="wrap">
+      <div class="row" onclick="go(3)"><div class="ic">📺</div><div><div class="nm">三国演义</div><div class="rm">全84集 · 点我播放</div></div></div>
+      <div class="row" onclick="go(3)"><div class="ic">📺</div><div><div class="nm">水浒传</div><div class="rm">全43集</div></div></div>
+      <div class="row" onclick="go(3)"><div class="ic">📺</div><div><div class="nm">西游记</div><div class="rm">全25集</div></div></div>
+      <div class="row" onclick="go(3)"><div class="ic">📺</div><div><div class="nm">红楼梦</div><div class="rm">全36集</div></div></div>
+    </div>
+    <div class="tip"><a href="index.html">← 返回方案列表</a></div>
+  </div>
+
+  <!-- 选集：超大号 -->
+  <div class="scr" id="s3" style="display:none">
+    <div class="banner" style="background:#2e7d32">📺 三国演义</div>
+    <div class="sub">点一个数字就看</div>
+    <div class="ep">
+      <div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div>
+      <div>7</div><div>8</div><div>9</div><div>10</div><div>11</div><div>12</div>
+    </div>
+    <div class="tip"><a href="index.html">← 返回方案列表</a></div>
+  </div>
+
+<script>
+  function go(n){[1,2,3].forEach(function(i){document.getElementById('s'+i).style.display=(i===n?'':'none');});window.scrollTo(0,0);}
+</script>
+</body>
+</html>
