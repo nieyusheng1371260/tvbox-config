@@ -88,7 +88,7 @@ class TextFragment : Fragment() {
             scope.launch {
                 val url = item.pic.ifEmpty { Api.detailPic(item.cms, item.sid) }
                 if (url.isNotEmpty() && isAdded) {
-                    val bmp = Cfg.fetchBitmap(url)
+                    val bmp = Cfg.poster(ctx, url, item.sid.ifEmpty { item.name })
                     if (bmp != null) img.setImageBitmap(bmp)
                 }
             }
