@@ -70,11 +70,17 @@ object Cfg {
         }
     }
 
-    /** 从仓库拉最新配置（远程为准）。换 key 只需改仓库里的 voice-config.json */
-    suspend fun loadRemote(ctx: Context) = withContext(Dispatchers.IO) {
+    /** 从仓库拉最新配置（远程为准）。换 key 只需改仓库里的 voice-config.json。
+     *  带缓存：本地已有且未超过 6 小时，就不重复拉，开 App 秒开。 */
+    suspend fun loadRemote(ctx: Context, force: Boolean = false): Boolean = withContext(Dispatchers.IO) {
         try {
+            val now = System.currentTimeMillis()
+            val last = prefs(ctx).getLong("cfg_time", 0L)
+            if (!force && last > 0 && now - last < 6 * 3600 * 1000L) {
+                return@withContext true   // 缓存还新，直接用本地
+            }
             val req = Request.Builder()
-                .url("https://zxlik.github.io/tvbox-config/cfg-x7k9m2q8.json?t=" + System.currentTimeMillis())
+                .url("https://zxlik.github.io/tvbox-config/cfg-x7k9m2q8.json?t=" + now)
                 .addHeader("User-Agent", "Mozilla/5.0")
                 .build()
             okhttp3.OkHttpClient().newCall(req).execute().use { resp ->
@@ -96,6 +102,7 @@ object Cfg {
                 }
                 if (o.optString("owner").isNotEmpty()) e.putString("owner", o.getString("owner"))
                 if (o.optString("repo").isNotEmpty()) e.putString("repo", o.getString("repo"))
+                e.putLong("cfg_time", System.currentTimeMillis())
                 e.apply()
                 com.oldwhh.voicefind.Oss.setCreds(
                     prefs(ctx).getString("oss_ak", "") ?: "",
