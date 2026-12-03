@@ -11,7 +11,8 @@
         android:layout_width="84dp"
         android:layout_height="118dp"
         android:background="#eee"
-        android:scaleType="centerCrop" />
+        android:scaleType="centerCrop"
+        android:src="@drawable/bg_poster" />
 
     <LinearLayout
         android:layout_width="0dp"
