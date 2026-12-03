@@ -249,6 +249,7 @@ def collect(upstreams):
     flags = {}
     doh = {}
     ads = []
+    spider = ""
     report = []
 
     def add_site(site):
@@ -281,6 +282,8 @@ def collect(upstreams):
             raw_flags = data.get("flags")
             raw_doh = data.get("doh")
             raw_ads = data.get("ads")
+            if not spider and data.get("spider"):
+                spider = data.get("spider")
         else:
             report.append({"url": url, "ok": False, "error": "返回不是 JSON 对象或数组"})
             log(f"[skip] 非 JSON 对象/数组: {url}")
@@ -792,7 +795,7 @@ def main() -> int:
         if pname in results:
             src = raw_p if pname == "pan" else raw
             write_json(DIST / fname,
-                       make_config(results[pname], src, include_spider=(pname == "pan"))
+                       make_config(results[pname], src, include_spider=(pname == "pan")))
             log(f"[done] {fname}={len(results[pname])} 站点")
 
     # 兼容旧地址：config.json = 自用版
