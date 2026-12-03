@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>老人版界面方案</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:#eef1f5;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;padding:20px}
+  h1{font-size:30px;text-align:center;margin:8px 0 20px}
+  .grid{display:flex;flex-wrap:wrap;gap:18px;justify-content:center}
+  .card{background:#fff;border-radius:18px;padding:18px;width:340px;text-decoration:none;color:#111;
+        box-shadow:0 4px 16px rgba(0,0,0,.08);display:block}
+  .card:active{transform:scale(.98)}
+  .phone{width:290px;height:560px;background:#f7f8fa;border-radius:26px;margin:0 auto 14px;
+         overflow:hidden;position:relative;border:6px solid #111}
+  .scr{position:absolute;top:0;left:0;right:0;bottom:64px;padding:18px;overflow:auto}
+  .nav{position:absolute;bottom:0;left:0;right:0;height:64px;display:flex;background:#fff;
+       border-top:1px solid #e2e2e2}
+  .nav span{flex:1;display:flex;align-items:center;justify-content:center;font-size:15px;color:#555}
+  .bigbtn{background:#1a73e8;color:#fff;border-radius:22px;height:110px;display:flex;
+          align-items:center;justify-content:center;font-size:34px;font-weight:700;margin-top:20px}
+  .bigbtn2{background:#fff;color:#1a73e8;border:3px solid #1a73e8;border-radius:22px;height:88px;
+           display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:700;margin-top:16px}
+  .t{font-size:40px;font-weight:800;text-align:center;margin:14px 0 4px}
+  .st{font-size:24px;color:#555;text-align:center;margin:0 0 10px}
+  .poster{height:180px;border-radius:18px;background:linear-gradient(135deg,#f6d365,#fda085);
+          display:flex;align-items:center;justify-content:center;font-size:70px;margin-bottom:14px}
+  .nm{font-size:32px;font-weight:800}
+  .rm{font-size:22px;color:#777;margin-top:4px}
+  .ep{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px}
+  .ep div{width:64px;height:64px;border-radius:14px;background:#eef3fb;color:#1a73e8;
+          display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:700}
+  .dark .phone{background:#0f1722;border-color:#000}
+  .dark .scr{background:#0f1722;color:#fff}
+  .dark .t,.dark .nm{color:#fff}
+  .dark .st,.dark .rm{color:#aab4c4}
+  .dark .bigbtn{background:#ffd54a;color:#111}
+  .dark .bigbtn2{background:transparent;color:#ffd54a;border-color:#ffd54a}
+  .dark .nav{background:#161f2e;border-color:#2a3648}
+  .dark .nav span{color:#c9d2e0}
+  .dark .poster{background:linear-gradient(135deg,#37474f,#000)}
+  .dark .ep div{background:#1e2a3a;color:#ffd54a}
+  .tag{display:inline-block;background:#1a73e8;color:#fff;border-radius:999px;padding:6px 14px;
+       font-size:15px;margin-bottom:10px}
+  .card h2{font-size:24px;margin:0 0 4px}
+  .card p{font-size:15px;color:#777;margin:0 0 12px}
+</style>
+</head>
+<body>
+  <h1>老人版界面 · 3 套方案</h1>
+  <div class="grid">
+
+    <a class="card" href="v1.html">
+      <div class="phone">
+        <div class="scr">
+          <div class="t">看电视剧</div>
+          <div class="st">点一下，说出来就行</div>
+          <div class="bigbtn">🎤 说话</div>
+          <div class="bigbtn2">⌨️ 打字</div>
+        </div>
+        <div class="nav"><span>🏠 首页</span><span>🔍 找剧</span><span>📺 选集</span></div>
+      </div>
+      <span class="tag">方案一</span>
+      <h2>浅色大字</h2>
+      <p>白底深字，蓝色大按钮。字大、干净、不刺眼。</p>
+    </a>
+
+    <a class="card" href="v2.html">
+      <div class="phone dark">
+        <div class="scr">
+          <div class="t">看电视剧</div>
+          <div class="st">点一下，说出来就行</div>
+          <div class="bigbtn">🎤 说话</div>
+          <div class="bigbtn2">⌨️ 打字</div>
+        </div>
+        <div class="nav"><span>🏠 首页</span><span>🔍 找剧</span><span>📺 选集</span></div>
+      </div>
+      <span class="tag" style="background:#0f1722">方案二</span>
+      <h2>深色高对比</h2>
+      <p>深色底 + 亮黄字，对比最强，晚上看不累。</p>
+    </a>
+
+    <a class="card" href="v3.html">
+      <div class="phone">
+        <div class="scr">
+          <div class="t">想干什么？</div>
+          <div class="st">点一个图</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px">
+            <div class="bigbtn" style="height:120px;font-size:44px;margin:0">🎤<div style="font-size:22px;margin-left:10px">说话</div></div>
+            <div class="bigbtn2" style="height:120px;font-size:44px;margin:0">⌨️<div style="font-size:22px;margin-left:10px">打字</div></div>
+            <div class="bigbtn2" style="height:120px;font-size:44px;margin:0">📺<div style="font-size:22px;margin-left:10px">接着看</div></div>
+            <div class="bigbtn2" style="height:120px;font-size:44px;margin:0">👵<div style="font-size:22px;margin-left:10x">孩子帮</div></div>
+          </div>
+        </div>
+        <div class="nav"><span>🏠 首页</span><span>🔍 找剧</span><span>📺 选集</span></div>
+      </div>
+      <span class="tag" style="background:#2e7d32">方案三</span>
+      <h2>大图标卡片</h2>
+      <p>每个功能一张大卡片（图 + 字），不认字的也能点。</p>
+    </a>
+
+  </div>
+  <p style="text-align:center;color:#888;font-size:15px">在手机上打开这个页面，再点进去看效果（建议用手机浏览器）</p>
+</body>
+</html>
