@@ -3,6 +3,16 @@
 https://raw.githubusercontent.com/qiuzhu682003/tvbox/main/tvbox.json
 https://raw.githubusercontent.com/Inliang/tvbox/main/zijian.json
 https://raw.githubusercontent.com/jovian-zhibai/tvbox-sync-config/main/output/%E5%8D%95%E4%BB%93%E8%81%9A%E5%90%88.json
+http://我不是.肥猫.live/
+http://饭太硬.top/tv
+http://home.jundie.top:81/top98.json
+https://gh.t4tv.hz.cz/newtang.bm
+https://raw.githubusercontent.com/gaotianliuyun/fongmi/main/json/config.json
+https://mirror.ghproxy.com/raw.githubusercontent.com/lm317089826/tvbox/main/py.json
+https://raw.githubusercontent.com/okcaptain/okjar/rm/ok.json
+https://raw.githubusercontent.com/vbskycn/tvbox/main/ware%E4%BA%91%E7%9B%98.txt
+https://raw.githubusercontent.com/fangkuia/XPTV/main/CMS/AV.json
+https://raw.githubusercontent.com/zyscdx/tvbox/main/10.txt
 #
 # 获取途径：GitHub 搜 "tvbox 配置" / "catvod json" / "tvbox 接口"。
 # 常用源也可以写进 local_sources.json，聚合时优先级最高、放最前面。
