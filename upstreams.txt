@@ -54,6 +54,23 @@ https://gh-proxy.com/https://raw.githubusercontent.com/dql521/Tvbox18/main/index
 https://cdn.githubraw.com/xuexuguang/tvbox_spider/main/tv/kk/heroaku_dtes.json
 https://gh-proxy.com/https://raw.githubusercontent.com/gaotianliuyun/gao/master/js.json
 http://47.96.82.41:5188/config.json
-#
+https://raw.githubusercontent.com/tmoom/xh/main/t.json
+https://raw.liucn.cc/box/m.json
+https://szyyds.cn/tv/x.json
+https://tvbox.souljian.cn/output/all.json
+https://tvbox.souljian.cn/output/multi.json
+https://www.cttv.vip/ys/json/ctys.json
+https://raw.githubusercontent.com/ouyushan/tvbox-cfg/main/config/multi.json
+https://raw.githubusercontent.com/jiusanzhou/tvbox/main/tvbox.json
+https://12586.kstore.space/123.txt
+http://xhztv.top/DC.txt
+https://gh-proxy.com/https://raw.githubusercontent.com/wxrjck/-YSC-/main/jh.txt
+https://gh-proxy.com/https://raw.githubusercontent.com/wxrjck/-YSC-/main/yx.txt
+https://clun.top/fun.json
+https://gh-proxy.com/https://raw.githubusercontent.com/dql521/Tvbox18/main/index.json
+https://cdn.githubraw.com/xuexuguang/tvbox_spider/main/tv/kk/heroaku_dtes.json
+https://gh-proxy.com/https://raw.githubusercontent.com/gaotianliuyun/gao/master/js.json
+http://47.96.82.41:5188/config.json
+#源来自网络
 # 获取途径：GitHub 搜 "tvbox 配置" / "catvod json" / "tvbox 接口"。
 # 常用源也可以写进 local_sources.json，聚合时优先级最高、放最前面。
