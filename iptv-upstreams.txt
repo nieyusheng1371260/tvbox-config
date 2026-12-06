@@ -1,0 +1,8 @@
+# 直播源上游（m3u / txt，一行一个，# 是注释）
+# 每天自动抓取、合并、分类，出两份成品：iptv-family.m3u / iptv-self.m3u
+https://raw.githubusercontent.com/ngo5/IPTV/main/m3u/ipv4.m3u
+https://raw.githubusercontent.com/vbskycn/iptv/main/tv/iptv4.m3u
+https://raw.githubusercontent.com/Jasonjie1991/IPTV/main/iptv.m3u
+https://raw.githubusercontent.com/yanghanhanyingshi/iptv/main/live.m3u
+# 日本台（NHK 综合/World、NTV、朝日、TBS…红白歌会就在 NHK G）
+https://raw.githubusercontent.com/wanghailing0119/IPTV-JAPAN-M3U/main/JP.m3u
