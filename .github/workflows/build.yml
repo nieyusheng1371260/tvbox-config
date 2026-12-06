@@ -14,7 +14,6 @@ on:
       - "home.json"
       - "home.js"
       - "voice.html"
-      - "upstreams-pan.txt"
       - "iptv-upstreams.txt"
       - "voice-config.json"
       - "iptv.py"
