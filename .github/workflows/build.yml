@@ -13,7 +13,9 @@ on:
       - "filter.json"
       - "home.json"
       - "home.js"
-      - "voice.html"   
+      - "voice.html"
+      - "iptv-upstreams.txt"
+      - "iptv.py"
       - "voice-config.json"
       - "build.py"
 
