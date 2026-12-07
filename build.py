@@ -804,7 +804,9 @@ def main() -> int:
     # 直播源聚合（家人版 / 自己版）
     try:
         import iptv
-        iptv.run(DIST)
+        success=iptv.run(DIST)
+        if success:
+            log("[url] TV版：https://<用户名>.github.io/<仓库名>/IPTV168.m3u")
     except Exception as exc:
         log(f"[iptv] 生成失败: {exc}")
 
