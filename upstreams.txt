@@ -79,6 +79,24 @@ https://gh-proxy.com/https://raw.githubusercontent.com/dql521/Tvbox18/main/index
 https://cdn.githubraw.com/xuexuguang/tvbox_spider/main/tv/kk/heroaku_dtes.json
 https://gh-proxy.com/https://raw.githubusercontent.com/gaotianliuyun/gao/master/js.json
 http://47.96.82.41:5188/config.json
+https://gh-proxy.com/raw.githubusercontent.com/yw88075/tvbox/main/yw.json
+https://qist.wyfc.qzz.io/xiaosa/api.json
+https://0.wudaozhe.net/tvbox/菜妮丝.json
+https://0.wudaozhe.net/tvbox/肥猫.json
+https://0.wudaozhe.net/tvbox/饭太硬.json
+https://0.wudaozhe.net/tvbox/饭太硬2线.json
+https://gitlab.com/noimank/tvbox/-/raw/main/tvbox1.json
+https://0.wudaozhe.net/tvbox/嗷呜.json
+http://xhztv.top/4k.json
+https://raw.liucn.cc/box/m.json
+http://ztha.top/TVBox/GYCK.json
+http://xhztv.top/dc
+http://xhztv.top/xhz
+https://szyyds.cn/tv/x.json
+https://11405.kstore.space/xiaye/qk4k.json
+https://ys.cxkjg.cn/api/provide/tvbox
+https://zhangqun1818.serv00.net/zq/api.json
+https://9280.kstore.vip/newwex.json
 #源来自网络
 # 获取途径：GitHub 搜 "tvbox 配置" / "catvod json" / "tvbox 接口"。
 # 常用源也可以写进 local_sources.json，聚合时优先级最高、放最前面。
