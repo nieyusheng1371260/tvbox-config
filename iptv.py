@@ -143,36 +143,30 @@ def render(chans, cats=None):
     return "\n".join(out)
 
 
-def run(outdir):
-    # 1. 确保 outdir 是 Path 对象
-    outdir = Path(outdir)
-    
-    # 2. 【关键步骤】自动创建目录，防止因目录不存在导致写入失败
-    # exist_ok=True 表示如果目录已存在则不报错
+# 固定生成文件到项目根目录，和你的tvbox-config仓库根目录完全匹配
+def run():
+    # 自动定位当前Python脚本所在的项目根目录，避免路径错位
+    project_root = Path(__file__).parent.resolve()
+    outdir = project_root
+
+    # 确保目录存在
     outdir.mkdir(parents=True, exist_ok=True)
     
     try:
-        # 获取数据
         chans, n_url, n_ok = collect()
-        
-        # 渲染内容
         me = render(chans)
         
-        # 定义完整文件路径
-        file_path = outdir / "iptv-self.m3u"
+        # 最终文件路径严格为项目根目录下的iptv-self.m3u
+        target_file = outdir / "iptv-self.m3u"
+        target_file.write_text(me, encoding="utf-8")
         
-        # 3. 写入文件 (write_text 会自动处理打开/关闭/编码)
-        file_path.write_text(me, encoding="utf-8")
-        
-        # 4. 打印绝对路径，方便你确认文件到底生在哪里了
-        print(f"[iptv] 文件已保存至: {file_path.resolve()}")
+        print(f"[iptv] 文件已生成至项目根目录: {target_file}")
         print(f"[iptv] 源 {n_url} 个（成功 {n_ok}）→ 频道 {len(chans)}；"
               f"自己版 {me.count('#EXTINF')}")
-              
+        
     except Exception as e:
-        # 5. 捕获任何潜在错误并打印，避免“无声失败”
-        print(f"[iptv] 生成文件失败: {e}") 
-
+        print(f"[iptv] 生成文件失败: {e}")
+        raise
 
 if __name__ == "__main__":
     run(build.DIST)
