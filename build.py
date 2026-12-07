@@ -801,6 +801,12 @@ def main() -> int:
     # 兼容旧地址：config.json = 自用版
     if "self" in results:
         write_json(DIST / "config.json", make_config(results["self"], raw))
+    # 直播源聚合（家人版 / 自己版）
+    try:
+        import iptv
+        iptv.run(DIST)
+    except Exception as exc:
+        log(f"[iptv] 生成失败: {exc}")
 
     # 首页源：把采集站列表内嵌进 home.js 再发布（减少 App 运行时的网络请求）
     cms = build_cms_list(sites_g, common, profiles)
