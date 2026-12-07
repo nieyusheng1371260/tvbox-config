@@ -144,11 +144,34 @@ def render(chans, cats=None):
 
 
 def run(outdir):
-    chans, n_url, n_ok = collect()
-    me = render(chans)
-    (outdir / "iptv-self.m3u").write_text(me, encoding="utf-8")
-    print(f"[iptv] 源 {n_url} 个（成功 {n_ok}）→ 频道 {len(chans)}；"
-          f"自己版 {me.count('#EXTINF')}")
+    # 1. 确保 outdir 是 Path 对象
+    outdir = Path(outdir)
+    
+    # 2. 【关键步骤】自动创建目录，防止因目录不存在导致写入失败
+    # exist_ok=True 表示如果目录已存在则不报错
+    outdir.mkdir(parents=True, exist_ok=True)
+    
+    try:
+        # 获取数据
+        chans, n_url, n_ok = collect()
+        
+        # 渲染内容
+        me = render(chans)
+        
+        # 定义完整文件路径
+        file_path = outdir / "iptv-self.m3u"
+        
+        # 3. 写入文件 (write_text 会自动处理打开/关闭/编码)
+        file_path.write_text(me, encoding="utf-8")
+        
+        # 4. 打印绝对路径，方便你确认文件到底生在哪里了
+        print(f"[iptv] 文件已保存至: {file_path.resolve()}")
+        print(f"[iptv] 源 {n_url} 个（成功 {n_ok}）→ 频道 {len(chans)}；"
+              f"自己版 {me.count('#EXTINF')}")
+              
+    except Exception as e:
+        # 5. 捕获任何潜在错误并打印，避免“无声失败”
+        print(f"[iptv] 生成文件失败: {e}") 
 
 
 if __name__ == "__main__":
