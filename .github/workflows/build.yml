@@ -45,7 +45,7 @@ jobs:
       - name: build
         run: python build.py
 
-      - name: build
+      - name: iptv
         run: python iptv.py
 
       - name: check
