@@ -45,6 +45,9 @@ jobs:
       - name: build
         run: python build.py
 
+      - name: build
+        run: python iptv.py
+
       - name: check
         run: |
           test -s dist/config.json
