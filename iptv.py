@@ -34,9 +34,9 @@ CAT_RULES = [
              "中视", "公视", "年代", "星空", "嘉禾", "卫视中文", "有线", "now", "香港", "台湾",
              "澳门", "澳亚", "华语", "东风", "纬来", "靖天", "爱尔达", "非凡"]),
     ("体育", ["体育", "足球", "f1", "nba", "cba", "欧冠", "英超", "西甲", "意甲", "德甲", "法甲",
-            "中超", "国足", "足协杯", "国少","国青","国奥","世界杯","世预","苏超","粤超","村超","亚洲杯",
-            "亚运","竞赛","CCTV-5","CCTV-16","CCTV-5+","五星体育","北京体育", "山东体育","文体","劲爆",
-            "搏击", "台球", "围棋", "网球", "排球", "乒乓"]),
+              "中超", "国足", "足协杯", "国少","国青","国奥","世界杯","世预","苏超","粤超","村超","亚洲杯",
+              "亚运","竞赛","CCTV-5","CCTV-16","CCTV-5+","五星体育","北京体育", "山东体育","文体","劲爆",
+              "搏击", "台球", "围棋", "网球", "排球", "乒乓"]),
     ("海外", ["cnn", "bbc", "nhk", "半岛", "al jazeera", "fox", "nbc", "cbs", "abc", "sky",
              "dw", "france", "rtl", "tv5", "rai", "tve", "ktv", "arirang", "jtbc", "mbc", "sbs",
              "国家地理", "探索", "discovery", "动物星球", "tvn", "ocn", "hbo asia", "axn",
@@ -145,11 +145,15 @@ def render(chans, cats=None):
 
 
 # 固定生成文件到项目根目录，和你的tvbox-config仓库根目录完全匹配
-def run():
-    # 自动定位当前Python脚本所在的项目根目录，避免路径错位
-    project_root = Path(__file__).parent.resolve()
-    outdir = project_root
-
+# 修改函数定义，增加 outdir 参数，并设置默认值为当前目录
+def run(outdir=None):
+    # 如果未传入目录，则默认使用脚本所在目录
+    if outdir is None:
+        outdir = Path(__file__).parent.resolve()
+    else:
+        # 确保传入的是 Path 对象
+        outdir = Path(outdir)
+    
     # 确保目录存在
     outdir.mkdir(parents=True, exist_ok=True)
     
@@ -157,17 +161,18 @@ def run():
         chans, n_url, n_ok = collect()
         me = render(chans)
         
-        # 最终文件路径严格为项目根目录下的iptv-self.m3u
+        # 在指定目录下生成文件
         target_file = outdir / "iptv-self.m3u"
         target_file.write_text(me, encoding="utf-8")
         
-        print(f"[iptv] 文件已生成至项目根目录: {target_file}")
+        print(f"[iptv] 文件已生成: {target_file.resolve()}")
         print(f"[iptv] 源 {n_url} 个（成功 {n_ok}）→ 频道 {len(chans)}；"
               f"自己版 {me.count('#EXTINF')}")
-        
+              
     except Exception as e:
-        print(f"[iptv] 生成文件失败: {e}")
+        print(f"[iptv] 生成失败: {e}")
         raise
+
 
 if __name__ == "__main__":
     run(build.DIST)
