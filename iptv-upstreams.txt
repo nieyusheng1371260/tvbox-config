@@ -60,3 +60,8 @@ https://11405.kstore.space/xiaye/qk4k.json
 https://ys.cxkjg.cn/api/provide/tvbox
 https://zhangqun1818.serv00.net/zq/api.json
 https://9280.kstore.vip/newwex.json
+https://raw.githubusercontent.com/hujingguang/ChinaIPTV/main/cnTV_AutoUpdate.m3u8
+https://raw.githubusercontent.com/hujingguang/ChinaIPTV/main/xxx.m3u8
+https://raw.githubusercontent.com/hujingguang/ChinaIPTV/main/TaiWan.m3u8
+https://raw.githubusercontent.com/hujingguang/ChinaIPTV/main/USA.m3u8
+https://raw.githubusercontent.com/hujingguang/ChinaIPTV/main/UK.m3u8
