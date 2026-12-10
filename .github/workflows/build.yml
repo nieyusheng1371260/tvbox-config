@@ -49,6 +49,9 @@ jobs:
       - name: iptv
         run: python iptv.py
         
+      - name: Install dependencies
+        run: pip install requests
+        
       - name: nysiptv.py
         run: python nysiptv.py
 
