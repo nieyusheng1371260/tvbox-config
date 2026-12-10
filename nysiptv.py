@@ -59,7 +59,7 @@ CAT_RULES = [
 
 # 3. 频道名别名映射 (核心去重依据)
 ALIAS_MAP = {
-    "cctv1": "cctv1","cctv1 4k": "cctv1","cctv-1 4k": "cctv1","cctv-1综合": "cctv1", "央视一套": "cctv1", "中央一套": "cctv1", "cctv-1": "cctv1": "cctv1", "cctv1com": "cctv1",
+    "cctv1": "cctv1","cctv1 4k": "cctv1","cctv-1 4k": "cctv1","cctv-1综合": "cctv1", "央视一套": "cctv1", "中央一套": "cctv1", "cctv-1": "cctv1", "cctv1com": "cctv1",
     "cctv2": "cctv2", "cctv2 4k": "cctv2","cctv-2 4k": "cctv2","央视二套": "cctv2", "财经": "cctv2",
     "cctv5": "cctv5", "cctv5 4k": "cctv5","cctv-5 4k": "cctv5","cctv5体育": "cctv5","央视五套": "cctv5", "体育": "cctv5",
     "cctv5+": "cctv5+","cctv5+ 4k": "cctv5+","cctv-5+ 4k": "cctv5+", "cctv5+体育": "cctv5+","cctv5+体育赛事": "cctv5+","央视五套": "cctv5+", "体育": "cctv5+",
