@@ -65,6 +65,32 @@ jobs:
       - name: nysiptv.py
         run: python nysiptv.py
 
+      # 【关键步骤】汇聚所有文件到 public 目录
+      - name: Prepare Deployment Folder
+        run: |
+          # 创建 public 目录
+          mkdir -p public
+          
+          # 1. 将根目录生成的 m3u8 移动到 public
+          if [ -f "iptv-nys.m3u8" ]; then
+            mv iptv-nys.m3u8 public/
+            echo "✅ Moved iptv-nys.m3u8 to public/"
+          else
+            echo "⚠️ Warning: iptv-nys.m3u8 not found in root"
+          fi
+          
+          # 2. 将 dist 目录下的所有文件复制到 public
+          if [ -d "dist" ]; then
+            cp -r dist/* public/
+            echo "✅ Copied dist contents to public/"
+          else
+            echo "⚠️ Warning: dist directory not found"
+          fi
+          
+          # 3. 检查最终结果
+          echo "--- Final Public Directory Contents ---"
+          ls -la public/    
+          
       - name: check
         run: |
           test -s dist/config.json
@@ -85,10 +111,11 @@ jobs:
           git config --global user.name 'github-actions[bot]'
           git config --global user.email 'github-actions[bot]@users.noreply.github.com'
 
+     # 【关键步骤】上传 public 目录
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: '.'  # 如果文件在根目录，填 '.'；如果在子文件夹，填 './folder'
+          path: './public'  # 只上传汇聚后的文件夹，如果文件在根目录，填 '.'；如果在子文件夹，填 './folder'
 
       - name: Deploy to GitHub Pages
         id: deployment
