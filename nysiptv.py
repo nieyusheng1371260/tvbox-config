@@ -76,7 +76,7 @@ ALIAS_MAP = {
     "cctv14": "cctv14","cctv14 4k": "cctv14","cctv-14 4k": "cctv14","cctv-14农村": "cctv14", "央视十四套": "cctv14", "农村": "cctv14",
     "cctv15": "cctv15","cctv15 4k": "cctv15","cctv-15 4k": "cctv15","cctv-15音乐": "cctv15", "央视十五套": "cctv15", "音乐": "cctv15",
     "cctv16": "cctv16","cctv16 4k": "cctv16","cctv-16 4k": "cctv16","cctv-16奥林匹克": "cctv16", "央视十六套": "cctv16", "奥林匹克": "cctv16",
-    "cctv17": "cctv17","cctv17 4k": "cctv17,"cctv-17 4k": "cctv17,"cctv-17农业农村": "cctv17, "央视十七套": "cctv17", "农业农村": "cctv17",
+    "cctv17": "cctv17","cctv17 4k": "cctv17","cctv-17 4k": "cctv17","cctv-17农业农村": "cctv17", "央视十七套": "cctv17", "农业农村": "cctv17",
     "cctv世界地理": "cctv世界地理","cctv世界地理 4k": "cctv世界地理","cctv-世界地理 4k": "cctv世界地理","cctv世界地理": "cctv世界地理", "世界地理": "cctv世界地理", "世界地理": "cctv世界地理",
     "cctv怀旧剧场": "cctv怀旧剧场","cctv怀旧剧场 4k": "cctv怀旧剧场","cctv-怀旧剧场 4k": "cctv怀旧剧场","cctv怀旧剧场": "cctv怀旧剧场", "怀旧剧场": "cctv怀旧剧场", "怀旧剧场": "cctv怀旧剧场",
     "cctv第一剧场": "cctv第一剧场","cctv第一剧场 4k": "cctv第一剧场","cctv-第一剧场 4k": "cctv第一剧场","cctv第一剧场": "cctv第一剧场", "第一剧场": "cctv第一剧场", "第一剧场": "cctv第一剧场",
