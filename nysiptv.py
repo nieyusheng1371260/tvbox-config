@@ -357,41 +357,6 @@ def main():
     except Exception as e:
         print(f"保存文件失败: {e}")
 
-def commit_and_push_file(filename, commit_message="chore: auto-update iptv source"):
-    """
-    执行 git add, commit, push 操作
-    :param filename: 要提交的文件名
-    :param commit_message: 提交信息
-    """
-    try:
-        # 获取当前脚本所在目录，确保在正确的路径下执行 git 命令
-        repo_dir = os.path.dirname(os.path.abspath(__file__))
-        os.chdir(repo_dir)
-        
-        # 1. 检查文件是否存在
-        if not os.path.exists(filename):
-            print(f"⚠️ 警告: 文件 {filename} 不存在，跳过提交。")
-            return
-
-        # 2. git add <filename>
-        subprocess.run(["git", "add", filename], check=True)
-        print(f"✅ 已暂存文件: {filename}")
-
-        # 3. git commit -m "message"
-        subprocess.run(["git", "commit", "-m", commit_message], check=True)
-        print(f"✅ 已提交更改: {commit_message}")
-
-        # 4. git push
-        subprocess.run(["git", "push"], check=True)
-        print("✅ 已推送到远程仓库")
-        
-    except subprocess.CalledProcessError as e:
-        print(f"❌ Git 操作失败: {e}")
-        # 注意：在 CI/CD 环境中，如果推送失败（如权限不足），可能需要根据需求决定是否中断程序
-        # raise e 
-    except Exception as e:
-        print(f"❌ 发生未知错误: {e}")
-
  
 if __name__ == "__main__":
     
