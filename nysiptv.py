@@ -349,6 +349,9 @@ def main():
             f.write(final_m3u)
         print(f"\n成功！整理后的直播源已保存至: {OUTPUT_FILE}")
         print(f"文件大小: {os.path.getsize(OUTPUT_FILE) / 1024:.2f} KB")
+        git add iptv-nys.m3u8
+        git commit -m "add new iptv source file"
+        git push
     except Exception as e:
         print(f"保存文件失败: {e}")
 
