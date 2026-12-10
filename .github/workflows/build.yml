@@ -33,9 +33,11 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest    
-    
+
     permissions:
-      contents: write # 必须赋予写入权限   
+      contents: read    # 读取代码仓库内容
+      pages: write      # 写入 GitHub Pages
+      id-token: write   # 允许获取 OIDC Token，用于身份验证
     
     environment: # 指定环境（如果需要）
       name: github-pages
@@ -48,6 +50,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Checkout
+        uses: actions/checkout@v4
+        
       - name: build
         run: python build.py
 
