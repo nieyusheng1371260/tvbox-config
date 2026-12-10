@@ -17,6 +17,7 @@ on:
       - "voice.html"
       - "iptv-upstreams.txt"
       - "iptv.py"
+      - "nysiptv.py"
       - "voice-config.json"
       - "build.py"
 
@@ -47,6 +48,9 @@ jobs:
 
       - name: iptv
         run: python iptv.py
+        
+      - name: nysiptv.py
+        run: python nysiptv.py
 
       - name: check
         run: |
