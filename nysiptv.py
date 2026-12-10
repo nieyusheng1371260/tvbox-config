@@ -353,33 +353,34 @@ def main():
     except Exception as e:
         print(f"保存文件失败: {e}")
  
-# ... 其他现有代码 ...
-def commit_and_push_file(filename, commit_message="Update IPTV source"):
-    """
-    执行 git add, commit, push 操作
-    """
+# 固定生成文件到项目根目录，和你的tvbox-config仓库根目录完全匹配
+def run():
+    # 自动定位当前Python脚本所在的项目根目录，避免路径错位
+    project_root = Path(__file__).parent.resolve()
+    outdir = project_root
+
+    # 确保目录存在
+    outdir.mkdir(parents=True, exist_ok=True)
+    
     try:
-        # 1. git add <filename>
-        subprocess.run(["git", "add", filename], check=True)
-        print(f"已暂存文件: {filename}")
-
-        # 2. git commit -m "message"
-        subprocess.run(["git", "commit", "-m", commit_message], check=True)
-        print(f"已提交更改: {commit_message}")
-
-        # 3. git push
-        # 注意：在 GitHub Actions 中，通常需要配置 token 才能推送
-        # 如果使用的是 actions/checkout@v4 并设置了 persist-credentials: false，可能需要额外配置
-        subprocess.run(["git", "push"], check=True)
-        print("已推送到远程仓库")
+        chans, n_url, n_ok = collect()
+        me = render(chans)
         
-    except subprocess.CalledProcessError as e:
-        print(f"Git 操作失败: {e}")
-        # 如果推送失败（例如没有权限），可以选择只打印警告而不中断程序，或者根据需求退出
-        # sys.exit(1) 
+        # 最终文件路径严格为项目根目录下的iptv-nys.m3u8
+        target_file = outdir / "iptv-nys.m3u8"
+        target_file.write_text(me, encoding="utf-8")
+        
+        print(f"[iptv] 文件已生成至项目根目录: {target_file}")
+        print(f"[iptv] 源 {n_url} 个（成功 {n_ok}）→ 频道 {len(chans)}；"
+              f"自己版 {me.count('#EXTINF')}")
+        
+    except Exception as e:
+        print(f"[iptv] 生成文件失败: {e}")
+        raise
 
-# 在你的主逻辑最后，生成完文件后调用此函数
+
 if __name__ == "__main__":
+    run(build.DIST)
     # ... 前面的生成逻辑 ...
     
     # 假设 OUTPUT_FILE 是你生成的文件路径字符串，例如 "iptv-nys.m3u8"
