@@ -357,6 +357,48 @@ def main():
     except Exception as e:
         print(f"保存文件失败: {e}")
 
+
+def commit_and_push_file(filename, commit_message="chore: auto-update iptv source"):
+    """
+    执行 git add, commit, push 操作
+    :param filename: 要提交的文件名
+    :param commit_message: 提交信息
+    """
+    try:
+        # 获取当前脚本所在目录，确保在正确的路径下执行 git 命令
+        repo_dir = os.path.dirname(os.path.abspath(__file__))
+        original_cwd = os.getcwd()
+        os.chdir(repo_dir)
+        
+        # 1. 检查文件是否存在
+        if not os.path.exists(filename):
+            print(f"⚠️ 警告: 文件 {filename} 不存在，跳过提交。")
+            return
+
+        # 2. git add <filename>
+        subprocess.run(["git", "add", filename], check=True)
+        print(f"✅ 已暂存文件: {filename}")
+
+        # 3. git commit -m "message"
+        # 注意：在 GitHub Actions 中，必须先在 YAML 中配置 git user.name 和 user.email
+        subprocess.run(["git", "commit", "-m", commit_message], check=True)
+        print(f"✅ 已提交更改: {commit_message}")
+
+        # 4. git push
+        subprocess.run(["git", "push"], check=True)
+        print("✅ 已推送到远程仓库")
+        
+        # 恢复原始工作目录（可选）
+        os.chdir(original_cwd)
+        
+    except subprocess.CalledProcessError as e:
+        print(f"❌ Git 操作失败: {e}")
+        # 如果推送失败，可以选择退出或继续，视需求而定
+        # sys.exit(1) 
+    except Exception as e:
+        print(f"❌ 发生未知错误: {e}")
+
+
  
 if __name__ == "__main__":
     
@@ -365,7 +407,7 @@ if __name__ == "__main__":
     # 假设 OUTPUT_FILE 是你生成的文件路径字符串，例如 "iptv-nys.m3u8"
     # 确保这里传入的是相对于 git 根目录的路径
     commit_and_push_file("iptv-nys.m3u8")
-
+ 
     # 确保安装了 requests 库
     try:
         import requests
