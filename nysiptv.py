@@ -380,7 +380,7 @@ def run():
 
 
 if __name__ == "__main__":
-    run(build.DIST)
+    run()
     # ... 前面的生成逻辑 ...
     
     # 假设 OUTPUT_FILE 是你生成的文件路径字符串，例如 "iptv-nys.m3u8"
