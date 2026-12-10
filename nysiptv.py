@@ -4,6 +4,7 @@ import os
 import time
 import sys
 import hashlib
+import subprocess
 import requests
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -348,14 +349,43 @@ def main():
         with open(OUTPUT_FILE, 'w', encoding='utf-8') as f:
             f.write(final_m3u)
         print(f"\n成功！整理后的直播源已保存至: {OUTPUT_FILE}")
-        print(f"文件大小: {os.path.getsize(OUTPUT_FILE) / 1024:.2f} KB")
-        git add iptv-nys.m3u8
-        git commit -m "add new iptv source file"
-        git push
+        print(f"文件大小: {os.path.getsize(OUTPUT_FILE) / 1024:.2f} KB")        
     except Exception as e:
         print(f"保存文件失败: {e}")
+ 
+# ... 其他现有代码 ...
+def commit_and_push_file(filename, commit_message="Update IPTV source"):
+    """
+    执行 git add, commit, push 操作
+    """
+    try:
+        # 1. git add <filename>
+        subprocess.run(["git", "add", filename], check=True)
+        print(f"已暂存文件: {filename}")
 
+        # 2. git commit -m "message"
+        subprocess.run(["git", "commit", "-m", commit_message], check=True)
+        print(f"已提交更改: {commit_message}")
+
+        # 3. git push
+        # 注意：在 GitHub Actions 中，通常需要配置 token 才能推送
+        # 如果使用的是 actions/checkout@v4 并设置了 persist-credentials: false，可能需要额外配置
+        subprocess.run(["git", "push"], check=True)
+        print("已推送到远程仓库")
+        
+    except subprocess.CalledProcessError as e:
+        print(f"Git 操作失败: {e}")
+        # 如果推送失败（例如没有权限），可以选择只打印警告而不中断程序，或者根据需求退出
+        # sys.exit(1) 
+
+# 在你的主逻辑最后，生成完文件后调用此函数
 if __name__ == "__main__":
+    # ... 前面的生成逻辑 ...
+    
+    # 假设 OUTPUT_FILE 是你生成的文件路径字符串，例如 "iptv-nys.m3u8"
+    # 确保这里传入的是相对于 git 根目录的路径
+    commit_and_push_file("iptv-nys.m3u8")
+
     # 确保安装了 requests 库
     try:
         import requests
