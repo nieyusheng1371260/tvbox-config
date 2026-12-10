@@ -349,36 +349,14 @@ def main():
         with open(OUTPUT_FILE, 'w', encoding='utf-8') as f:
             f.write(final_m3u)
         print(f"\n成功！整理后的直播源已保存至: {OUTPUT_FILE}")
-        print(f"文件大小: {os.path.getsize(OUTPUT_FILE) / 1024:.2f} KB")        
+        print(f"文件大小: {os.path.getsize(OUTPUT_FILE) / 1024:.2f} KB")
+   # 5. 提交到 Git
+        os.chdir(os.path.dirname(os.path.abspath(__file__)))
+        commit_and_push_file("iptv-nys.m3u8", "chore: auto-update iptv-nys.m3u8")
+        
     except Exception as e:
         print(f"保存文件失败: {e}")
  
-# 固定生成文件到项目根目录，和你的tvbox-config仓库根目录完全匹配
-def run():
-    # 自动定位当前Python脚本所在的项目根目录，避免路径错位
-    project_root = Path(__file__).parent.resolve()
-    outdir = project_root
-
-    # 确保目录存在
-    outdir.mkdir(parents=True, exist_ok=True)
-    
-    try:
-        chans, n_url, n_ok = collect()
-        me = render(chans)
-        
-        # 最终文件路径严格为项目根目录下的iptv-nys.m3u8
-        target_file = outdir / "iptv-nys.m3u8"
-        target_file.write_text(me, encoding="utf-8")
-        
-        print(f"[iptv] 文件已生成至项目根目录: {target_file}")
-        print(f"[iptv] 源 {n_url} 个（成功 {n_ok}）→ 频道 {len(chans)}；"
-              f"自己版 {me.count('#EXTINF')}")
-        
-    except Exception as e:
-        print(f"[iptv] 生成文件失败: {e}")
-        raise
-
-
 if __name__ == "__main__":
     run()
     # ... 前面的生成逻辑 ...
