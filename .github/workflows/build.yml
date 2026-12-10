@@ -33,11 +33,14 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest    
+    
     permissions:
       contents: write # 必须赋予写入权限   
-    environment:
+    
+    environment: # 指定环境（如果需要）
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+    
     steps:
       - uses: actions/checkout@v4
 
