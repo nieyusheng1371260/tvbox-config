@@ -88,13 +88,14 @@ jobs:
      # 【关键步骤】将根目录的 m3u8 移动到 dist 目录
       - name: Move M3U8 to Dist
         run: |
-          # 确保 dist 目录存在
+          # 1. 强制创建 dist 目录 (如果已存在则忽略)
+          mkdir -p dist
           
           
-          # 如果根目录有 iptv-nys.m3u8，则移动到 dist/
+          # 如果根目录有 iptv-nys.m3u8，则复制到 dist/
           if [ -f "iptv-nys.m3u8" ]; then
-            mv iptv-nys.m3u8 dist/
-            echo "✅ Moved iptv-nys.m3u8 to dist/"
+            cp iptv-nys.m3u8 dist/
+            echo "✅ Copied iptv-nys.m3u8 to dist/"
           else
             echo "⚠️ Warning: iptv-nys.m3u8 not found in root"
           fi
