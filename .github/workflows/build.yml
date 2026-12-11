@@ -18,6 +18,7 @@ on:
       - "iptv-upstreams.txt"
       - "iptv.py"
       - "nysiptv.py"
+      - "zyiptv.py"
       - "voice-config.json"
       - "build.py"
 
@@ -67,8 +68,12 @@ jobs:
       # 6. 执行 NYS IPTV 脚本
       - name: Generate NYS IPTV
         run: python nysiptv.py
+        
+      # 7. 执行 ZY IPTV 脚本
+      - name: ZY IPTV
+        run: python zyiptv.py
           
-      # 7. 验证关键文件是否存在
+      # 8. 验证关键文件是否存在
       - name: Check build artifacts
         run: |
           echo "--- Checking dist directory ---"
@@ -78,7 +83,7 @@ jobs:
           test -s dist/iptv-self.m3u || (echo "❌ ERROR: dist/iptv-self.m3u missing" && exit 1)
           if [ -f dist/summary.md ]; then cat dist/summary.md; fi
 
-      # 8. 移动额外文件到 dist 目录 (如果需要)
+      # 9. 移动额外文件到 dist 目录 (如果需要)
       - name: Move M3U8 to Dist
         run: |
           mkdir -p dist
@@ -94,16 +99,16 @@ jobs:
           echo "--- Final Dist Contents ---"
           ls -la dist/
 
-      # 9. 配置 GitHub Pages (准备部署环境)
+      # 10. 配置 GitHub Pages (准备部署环境)
       - uses: actions/configure-pages@v5
       
-      # 10. 上传构建产物 (Artifact)
+      # 11. 上传构建产物 (Artifact)
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: './dist'  # 确保这里指向包含所有最终文件的目录
 
-      # 11. 部署到 GitHub Pages
+      # 12. 部署到 GitHub Pages
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
