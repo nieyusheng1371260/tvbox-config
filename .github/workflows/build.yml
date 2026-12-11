@@ -84,12 +84,30 @@ jobs:
         run: |
           git config --global user.name 'github-actions[bot]'
           git config --global user.email 'github-actions[bot]@users.noreply.github.com'
+          
+     # 【关键步骤】将根目录的 m3u8 移动到 dist 目录
+      - name: Move M3U8 to Dist
+        run: |
+          # 确保 dist 目录存在
+          
+          
+          # 如果根目录有 iptv-nys.m3u8，则移动到 dist/
+          if [ -f "iptv-nys.m3u8" ]; then
+            mv iptv-nys.m3u8 dist/
+            echo "✅ Moved iptv-nys.m3u8 to dist/"
+          else
+            echo "⚠️ Warning: iptv-nys.m3u8 not found in root"
+          fi
+          
+          # 验证 dist 目录内容
+          echo "--- Dist Directory Contents ---"
+          ls -la dist/
 
      # 【关键步骤】上传 目录
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: '.'  # 只上传汇聚后的文件夹，如果文件在根目录，填 '.'；如果文件在dist，填dist；如果在子文件夹，填 './folder',或建个公共文件夹'./public' ，所有文件移动动到这个'./public' 
+          path: './dist'  # 只上传汇聚后的文件夹，如果文件在根目录，填 '.'；如果文件在dist，填dist；如果在子文件夹，填 './folder',或建个公共文件夹'./public' ，所有文件移动动到这个'./public' 
 
       - name: Deploy to GitHub Pages
         id: deployment
