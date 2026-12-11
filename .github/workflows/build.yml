@@ -89,7 +89,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path:'.'  # 只上传汇聚后的文件夹，如果文件在根目录，填 '.'；如果文件在dist，填dist；如果在子文件夹，填 './folder',或建个公共文件夹'./public' ，所有文件移动动到这个'./public' 
+          path: '.'  # 只上传汇聚后的文件夹，如果文件在根目录，填 '.'；如果文件在dist，填dist；如果在子文件夹，填 './folder',或建个公共文件夹'./public' ，所有文件移动动到这个'./public' 
 
       - name: Deploy to GitHub Pages
         id: deployment
