@@ -35,83 +35,77 @@ jobs:
     runs-on: ubuntu-latest    
 
     permissions:
-      contents: read    # 读取代码仓库内容
-      pages: write      # 写入 GitHub Pages
-      id-token: write   # 允许获取 OIDC Token，用于身份验证
+      contents: read
+      pages: write
+      id-token: write
     
-    environment: # 指定环境（如果需要）
+    environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     
     steps:
+      # 1. 检出代码 (仅一次，避免覆盖后续生成的文件)
       - uses: actions/checkout@v4
 
+      # 2. 设置 Python 环境
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - name: Checkout
-        uses: actions/checkout@v4
-        
-      - name: build
-        run: python build.py
-
-      - name: iptv
-        run: python iptv.py
-        
+      # 3. 安装依赖 (必须在运行脚本之前)
       - name: Install dependencies
         run: pip install requests
+
+      # 4. 执行构建脚本
+      - name: Build config
+        run: python build.py
+
+      # 5. 执行 IPTV 脚本
+      - name: Generate IPTV
+        run: python iptv.py
         
-      - name: nysiptv.py
+      # 6. 执行 NYS IPTV 脚本
+      - name: Generate NYS IPTV
         run: python nysiptv.py
           
-      - name: check
+      # 7. 验证关键文件是否存在
+      - name: Check build artifacts
         run: |
-          test -s dist/config.json
-          test -s dist/config.lite.json
-          test -s dist/iptv-self.m3u
-          cat dist/summary.md
+          echo "--- Checking dist directory ---"
+          ls -la dist/
+          test -s dist/config.json || (echo "❌ ERROR: dist/config.json missing" && exit 1)
+          test -s dist/config.lite.json || (echo "❌ ERROR: dist/config.lite.json missing" && exit 1)
+          test -s dist/iptv-self.m3u || (echo "❌ ERROR: dist/iptv-self.m3u missing" && exit 1)
+          if [ -f dist/summary.md ]; then cat dist/summary.md; fi
 
-      - uses: actions/configure-pages@v5
-      
-      - uses: actions/checkout@v4
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          persist-credentials: true
-
-      # 【必须】配置 Git 用户信息，否则 commit 会失败
-      - name: Configure Git
-        run: |
-          git config --global user.name 'github-actions[bot]'
-          git config --global user.email 'github-actions[bot]@users.noreply.github.com'
-          
-     # 【关键步骤】将根目录的 m3u8 移动到 dist 目录
+      # 8. 移动额外文件到 dist 目录 (如果需要)
       - name: Move M3U8 to Dist
         run: |
-          # 1. 强制创建 dist 目录 (如果已存在则忽略)
           mkdir -p dist
-          
-          
-          # 如果根目录有 iptv-nys.m3u8，则复制到 dist/
+          # 如果 nysiptv.py 生成在根目录，则复制；如果已生成在 dist，则跳过
           if [ -f "iptv-nys.m3u8" ]; then
             cp iptv-nys.m3u8 dist/
             echo "✅ Copied iptv-nys.m3u8 to dist/"
+          elif [ -f "dist/iptv-nys.m3u8" ]; then
+            echo "✅ iptv-nys.m3u8 already in dist/"
           else
-            echo "⚠️ Warning: iptv-nys.m3u8 not found in root"
+            echo "⚠️ Warning: iptv-nys.m3u8 not found"
           fi
-          
-          # 验证 dist 目录内容
-          echo "--- Dist Directory Contents ---"
+          echo "--- Final Dist Contents ---"
           ls -la dist/
 
-     # 【关键步骤】上传 目录
+      # 9. 配置 GitHub Pages (准备部署环境)
+      - uses: actions/configure-pages@v5
+      
+      # 10. 上传构建产物 (Artifact)
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: './dist'  # 只上传汇聚后的文件夹，如果文件在根目录，填 '.'；如果文件在dist，填dist；如果在子文件夹，填 './folder',或建个公共文件夹'./public' ，所有文件移动动到这个'./public' 
+          path: './dist'  # 确保这里指向包含所有最终文件的目录
 
+      # 11. 部署到 GitHub Pages
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4        
-   
+        uses: actions/deploy-pages@v4
+  
 
