@@ -31,7 +31,7 @@
      注释即 “video parse rule for host”），**它不是 m3u8 广告分片过滤器**。
      因此把“去广告正则”塞进 rules 并不成立，还可能被当成嗅探规则反过来影响取流；
      本脚本默认**不再**往 rules 注入广告正则（若你确认自己的 App 分支确实支持，
-     可显式打开 common.ad_filter.inject_rules=true 再启用）。
+     可显式打开 common.ad_filter.inject_rules= 再启用）。
   3) ads 是“广告 / 统计域名黑名单”，App 在网络层按“子串”匹配命中域名并拦截，
      用来挡掉解析页里的弹窗 / 统计 / 开屏广告。它 **不参与 m3u8 分片过滤**，且按子串
      匹配——所以绝不要把 ad.ts 这类分片名塞进 ads（挡不住插播广告，反会误伤
@@ -909,7 +909,7 @@ def filter_play_lines(v, ad_cfg=None, findings=None):
     """
     ad_cfg = ad_cfg or {}
     probe_on = bool(ad_cfg.get("probe", False))
-    drop_ad_line = bool(ad_cfg.get("drop_ad_line", true))
+    drop_ad_line = bool(ad_cfg.get("drop_ad_line", True))
     probe_timeout = int(ad_cfg.get("probe_timeout") or 8)
     probe_episodes = max(1, int(ad_cfg.get("probe_episodes") or 1))
     frm = (v.get("vod_play_from") or "").split("$$$")
@@ -1138,7 +1138,7 @@ def main() -> int:
     # >>> nys-modify-begin
     # ★ 修改④（续）：默认不再把去广告正则写进 rules；只有显式开启 inject_rules 才注入。
     #   原因见文件头“关于播放时的广告”第 2 条：rules 是解析（嗅探）规则，不是广告分片过滤器。
-    inject_rules = bool(ad_cfg.get("inject_rules", true))
+    inject_rules = bool(ad_cfg.get("inject_rules", True))
     if inject_rules:
         ad_rules = collect_ad_rules(common)
         log("[ad] 已启用 inject_rules：去广告正则会写进 rules（实验通道，请自行确认生效）")
