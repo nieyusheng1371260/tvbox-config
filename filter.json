@@ -14,10 +14,35 @@
       "retries": 0,
       "whitelist": ["经典老剧"]
     },
-    {
-    "ad_filter": { "enabled": true, "probe": true, "probe_timeout": 8, "drop_ad_line": false },
-    "ad_keywords": ["/hls/gg/", "ad_", "自定义广告词"]
-  }
+    "ad_filter": {
+      "probe": false,
+      "probe_timeout": 8,
+      "probe_episodes": 1,
+      "drop_ad_line": true,
+      "inject_rules": true
+    },
+    "ad_domains": [
+      "doubleclick.net",
+      "googleadservices.com",
+      "googlesyndication.com",
+      "adservice.google.com",
+      "cpro.baidu.com",
+      "pos.baidu.com",
+      "gdt.qq.com",
+      "criteo.com",
+      "taboola.com",
+      "outbrain.com"
+    ],
+    "ad_rules": [
+      {
+        "hosts": ["*"],
+        "regex": [
+          "#EXT-X-CUE-OUT",
+          "#EXT-X-CUE-IN",
+          "#EXT-X-DISCONTINUITY"
+        ]
+      }
+    ]
   },
   "profiles": {
     "lite": {
