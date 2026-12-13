@@ -37,7 +37,7 @@
      匹配——所以绝不要把 ad.ts 这类分片名塞进 ads（挡不住插播广告，反会误伤
      download.ts、load.ts 等正常请求）。本脚本会自动丢弃这类非法条目并告警。
   4) 真正能明显减少“插播广告”的实操手段是“换更干净的源”：本脚本可选地对每条线路做
-     m3u8 体检（probe），命中广告特征时记进报告，并可选择直接剔除该线路（drop_ad_line）。
+     m3u8 体检（probe），命中广告特征时记进报告，并可选择直接剔除该线路（）。
   5) 已经烧录进画面的硬字幕广告（含滚动水印 / 发牌字幕）以及伪装成正常分片名的广告，
      配置层无法去除，只能换源或在播放端处理。
 
@@ -905,11 +905,11 @@ def filter_play_lines(v, ad_cfg=None, findings=None):
     """只保留能直接播的播放线路（过滤掉需要解析的播放器网页）。
 
     可选：对每条线路的若干集做一次 m3u8 体检，把发现的广告特征记进 findings
-    （仅用于报告）；若开启 drop_ad_line 且命中广告，则剔除该线路。
+    （仅用于报告）；若开启  且命中广告，则剔除该线路。
     """
     ad_cfg = ad_cfg or {}
     probe_on = bool(ad_cfg.get("probe", False))
-    drop_ad_line = bool(ad_cfg.get("drop_ad_line", False))
+    drop_ad_line = bool(ad_cfg.get("drop_ad_line", true))
     probe_timeout = int(ad_cfg.get("probe_timeout") or 8)
     probe_episodes = max(1, int(ad_cfg.get("probe_episodes") or 1))
     frm = (v.get("vod_play_from") or "").split("$$$")
@@ -1138,7 +1138,7 @@ def main() -> int:
     # >>> nys-modify-begin
     # ★ 修改④（续）：默认不再把去广告正则写进 rules；只有显式开启 inject_rules 才注入。
     #   原因见文件头“关于播放时的广告”第 2 条：rules 是解析（嗅探）规则，不是广告分片过滤器。
-    inject_rules = bool(ad_cfg.get("inject_rules", False))
+    inject_rules = bool(ad_cfg.get("inject_rules", true))
     if inject_rules:
         ad_rules = collect_ad_rules(common)
         log("[ad] 已启用 inject_rules：去广告正则会写进 rules（实验通道，请自行确认生效）")
