@@ -346,6 +346,35 @@ DEFAULT_AD_DOMAINS = [
     "qiu.xixiqiu.com",
     "cdnjs.hnfenxun.com",
     "cms.qdwght.com",
+    
+    "jilihottest.com", "jiliplay988.com", "jilibet8.com", "hgamebr.net",
+    "yhgame-3.com", "luckywave4.com", "casinoly191382.com",
+    "patrick-spins.com", "patrick-spins-casino.com", "patrickspins777.co.uk",
+    "patrickspins77.co", "robocat2.com", "betnacional.bet.br", "moozi.com",
+    "babacasino.com", "bumpthegrump.com", "senator.hr", "poker-bet.it",
+    "pointbet.it", "fivebet.it", "pan-casino.com", "cruise888.com",
+    "goldenbull.se", "s36bet.com", "mroyun531.com", "hepsibahis.com",
+    "overplus.it", "kavbet.com", "slotozal.com", "jackpotjoy.se",
+    "betstation.it", "vincitubet.it", "fantasyteam.it", "newgioco.it",
+    "paston.es", "irishspins.com", "vevobahis.com", "jokerbros.com",
+    "amazingbet.it", "liveg24.com", "superbetin1333.com", "firebet.it",
+    "leovegas.es", "bbet.eu", "casinobud.com", "bigbet24.it", "fastbet.it",
+    "retabet.es", "zenitnow527.top", "betx.it", "betpassion.it", "bet24.it",
+    "winmasters.ro", "edicolagames.it", "online.casinosanremo.it",
+    "winchile.com", "bahsegel.com", "marsbahis.com", "onlinebigbola.mx",
+    "crazyluckcasino.com", "dumanbet.com", "trillonario.com.mx",
+    "5xpg77.com", "27q3.com", "suncityasia.com",
+
+    "doubleclick.net", "googleadservices.com", "googlesyndication.com",
+    "adservice.google.com", "cpro.baidu.com", "pos.baidu.com",
+    "gdt.qq.com", "e.qq.com", "criteo.com", "taboola.com",
+    "outbrain.com", "adnxs.com", "adsrvr.org", "rubiconproject.com",
+    "pubmatic.com", "casalemedia.com", "openx.net", "applovin.com",
+    "unityads.unity3d.com", "vungle.com", "chartboost.com", "adjust.com",
+    "appsflyer.com", "branch.io", "umeng.com", "umengcloud.com", "cnzz.com",
+    "mintegral.com", "inmobi.com", "adcolony.com", "startapp.com",
+    "tapjoy.com", "ironsrc.com", "mopub.com", "smaato.com", "adform.net",
+    "smartadserver.com", "adsafeprotected.com", "scorecardresearch.com"
 ]
 
 # 体检 m3u8 时用的“广告特征词”：仅用于检测 / 报告，绝不写进 ads。
