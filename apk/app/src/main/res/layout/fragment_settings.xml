@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#f4f6f8">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="18dp">
+
+        <EditText
+            android:id="@+id/qkey"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="通义千问 API Key"
+            android:inputType="textPassword"
+            android:textSize="15sp" />
+
+        <EditText
+            android:id="@+id/gtoken"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:hint="GitHub Token（留空=用默认）"
+            android:inputType="textPassword"
+            android:textSize="15sp" />
+
+        <EditText
+            android:id="@+id/owner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:hint="GitHub 用户名（默认 zxlik）"
+            android:textSize="15sp" />
+
+        <EditText
+            android:id="@+id/repo"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:hint="仓库名（默认 tvbox-config）"
+            android:textSize="15sp" />
+
+        <CheckBox
+            android:id="@+id/adEnable"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:checked="true"
+            android:text="启用去广告（屏蔽会插广告的采集源）"
+            android:textSize="15sp" />
+
+        <EditText
+            android:id="@+id/adBlock"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:gravity="top|start"
+            android:hint="广告源黑名单（每行一个域名）"
+            android:inputType="textMultiLine"
+            android:minLines="3"
+            android:textSize="15sp" />
+
+        <CheckBox
+            android:id="@+id/adM3u8"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:checked="true"
+            android:text="启用 m3u8 分片去广告（推首页前切掉广告分片）"
+            android:textSize="15sp" />
+
+        <CheckBox
+            android:id="@+id/adSubs"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:checked="false"
+            android:text="同时去掉字幕轨（外挂广告字幕）"
+            android:textSize="15sp" />
+
+        <CheckBox
+            android:id="@+id/adAbr"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:checked="true"
+            android:text="保留多码率（避免锁定高码率导致缓冲卡顿，建议开）"
+            android:textSize="15sp" />
+
+        <EditText
+            android:id="@+id/adKw"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="top|start"
+            android:hint="广告分片关键词（可选，每行一个，如 /ad/ 、guanggao）"
+            android:inputType="textMultiLine"
+            android:minLines="2"
+            android:textSize="15sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="说明：上面两项从源头避开会插广告的采集源；下面三项是分片级去广告——App 会把播放清单里的广告分片整块切掉，再把干净清单托管到 OSS，电视端播到的就是干净流，不用再开播放器的“广告分片过滤”。"
+            android:textColor="#666"
+            android:textSize="13sp" />
+
+        <Button
+            android:id="@+id/resetBtn"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="恢复默认（清掉手机里存的旧 token）"
+            android:textSize="16sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="平时不用管：App 每次打开会自动从仓库拉最新配置。这里仅作兜底/修正。"
+            android:textColor="#666"
+            android:textSize="13sp" />
+    </LinearLayout>
+</ScrollView>
