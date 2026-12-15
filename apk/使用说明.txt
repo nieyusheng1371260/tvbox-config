@@ -87,3 +87,75 @@ nys-voicefind-adfree  v1.13   说明
   产物：app/build/outputs/apk/release/app-release.apk
   本包内 nys.keystore 就是签名文件（口令 nys123456，别名 nys）。
 ================================================================
+
+影视仓 · NYS（流畅播放版 v1.3.0）使用说明
+一、两个安装包
+1.	nys-yingshicang-stream-arm64-v1.3.0.apk 主流设备（64 位） 最低 Android 5.0（API 21）
+2.	nys-yingshicang-stream-arm32-v1.3.0.apk 老款设备（32 位） 最低 Android 4.4（API 19）
+共同信息：
+应用名 ：影视仓 · NYS
+包名 ：com.github.tvbox.osc.nys （与旧版 TVBox、影视仓 5.9.3 可共存，互不覆盖）
+版本 ：1.3.0-nys（versionCode 5）
+签名 ：CN=nys，SHA-256 4bbf68293b856001d653169094bba5ed4411f93a7dab054c15282a5e8512e871
+已用您的 nys 证书签名，v1 / v2 / v3 三种方案全部通过校验
+内置接口 ：无。安装后没有任何预置播放接口，需自行填写配置地址（例如你的 nys-config.self.json）
+安装：直接覆盖安装同包名旧版即可；若系统提示签名冲突，请先卸载旧包再装。
+二、本版相比 v1.2.0 新增（缓冲 + 分段下载再强化）
+1.	滚动预取（rolling_prefetch）
+起播预取只解决“开头几段”。本版改为播到哪，就把后面几段也一并下进内存缓存，
+让缓存始终领先于播放进度，专门解决“起播顺、播一会儿就开始缓冲”的持续卡顿。
+2.	时间优先（exo_prioritize_time）
+低配盒子 / 弱网下，ExoPlayer 默认“字节优先”会卡在内存分配失败上，表现为长时间转圈；
+改为“时间优先”后，只要缓冲时长够了就继续播，不再死等分配完成。
+3.	回退缓冲（exo_back_buffer_ms）
+拖动回看时直接复用已解码过的缓存，不必重新下载，减少“一拖就卡”。
+4.	IJK 单次读超时（ijk_rw_timeout_ms）
+网络已断时更早触发内核重连，避免“卡死不动”。
+（v1.2.0 已具备、本版保留）
+	ExoPlayer 内核缓冲：起缓冲 15s、上限 120s、起播 2s、卡顿恢复 8s、内存上限 64MB、分配块放大到 256KB。
+	IJK 点播缓冲由原来的 3s 提升到 30s。
+	分片重写为本地代理（分段下载）：每段独立请求、可带 UA / Referer / Cookie、进入 64MB LRU 内存缓存。
+	去广告总开关默认开启；广告分片、广告字幕轨、广告域名一并清除。
+三、可配置字段（写在你的接口 json 里，全部可选）
+{
+"ads": ["vod.360zyx.vip", "360zyx.vip", "360zyx.com"],
+"ad_block": true,
+"ad_keywords": ["你的广告分片关键词"],
+"stream_opt": {
+"segment_proxy": true, // 分片走本地代理（分段下载），默认 true
+"segment_cache_mb": 64, // 分片内存缓存上限(MB)，默认 64；0 表示不缓存
+"segment_max_entry_mb": 8, // 单个分片入缓存的大小上限(MB)，默认 8
+"preload_segments": 3, // 起播预取分片数，默认 3；0 表示不预取
+"rolling_prefetch": 3, // 播放中滚动预取的后续分片数，默认 3；0 表示只做起播预取
+"ijk_buffer_ms": 30000,         // IJK 点播缓冲(ms)，默认 30000；0 表示用内核默认
+"ijk_rw_timeout_ms": 10000,     // IJK 单次读超时(ms)，默认 10000
+"exo_min_buffer_ms": 15000,     // Exo 起缓冲时长(ms)
+"exo_max_buffer_ms": 120000,    // Exo 缓冲上限时长(ms)
+"exo_playback_ms": 2000,        // Exo 起播所需缓冲(ms)，越小起播越快
+"exo_rebuffer_ms": 8000,        // Exo 卡顿恢复后所需缓冲(ms)
+"exo_buffer_mb": 64,            // Exo 内存缓冲上限(MB)
+"exo_allocation_kb": 256,       // Exo 分配块大小(KB)
+"exo_prioritize_time": true,    // Exo 时间优先（弱网 / 低配盒子建议 true）
+"exo_back_buffer_ms": 30000     // Exo 回退缓冲(ms)
+}
+}
+说明：
+	不写 stream_opt 时全部走上面的默认值，即“已经调优”，无需配置。
+	越界值会被自动收敛（例如把 exo_min_buffer_ms 设得比起播时长还小），不会导致崩溃。
+	若某个源“带 Referer 反而不给数据”，把 "segment_proxy" 设为 false 即可退回直连播放
+（此时去广告仍然生效）。
+四、安装后建议的设置
+1.	设置 → 配置地址，填入订阅地址（你的 nys-config.self.json 链接也放在这里）。
+2.	播放内核：若某源用 Exo 内核卡顿，可切换到 IJK 内核（或反之）——本版两个内核的缓冲都已调优。
+3.	分片内存缓存随播放自动淘汰，无需手动清理；重启 App 即自动清空。
+五、已知边界（无法通过客户端解决）
+1.	已经烧进画面的硬字幕、台标、水印属于视频内容本身，任何播放器都去不掉，只能换源。
+2.	若某条线路服务器带宽极差或晚高峰限速，客户端只能尽量多缓冲，无法提高服务器速度；建议换线路。
+3.	个别源仍有漏网广告时，把该广告域名或关键词写进 ads / ad_keywords 即可，无需重新打包。
+六、排障
+	装不上：确认设备架构与包对应（主流盒子装 arm64 包，老设备装 arm32 包），并先卸载签名不同的旧包。
+	播放仍卡：先把 preload_segments 提到 5、rolling_prefetch 提到 5、exo_buffer_mb 提到 128
+（设备内存 2GB 以上）；仍不行就换线路。
+	完全不播：把 "segment_proxy" 设为 false 做对照；若恢复正常，说明该源对请求头敏感，可保持关闭。
+
+
