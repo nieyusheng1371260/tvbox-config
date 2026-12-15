@@ -29,7 +29,7 @@
       "_comment": "会插广告的采集源黑名单。360zy 采集源的广告分片来自 vod.360zyx.vip，且广告字幕轨也在 360zyx 域名上，故默认剔除。想保留它就把它写进 keep_domains。probe=true 会对每个源抽样体检（每个源多发 2~3 个请求，慢但能自动发现新插广告源）。",
       "enabled": true,
       "drop": true,
-      "probe": false,
+      "probe": true,
       "probe_timeout": 8,
       "probe_concurrency": 16,
       "block_domains": ["360zy.com", "360zyx.com", "360zyx.vip", "vod.360zyx.vip"],
