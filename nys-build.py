@@ -2012,15 +2012,15 @@ def make_config(psites, raw, include_spider=False, ad_domains=None, ad_rules=Non
     #     若某个源走本地代理反而更慢，把 segment_proxy 设为 false 即可改回直连分片。
     cfg.setdefault("stream_opt", {
         "segment_proxy": True,        # 分片是否经本地代理（True 才能带 UA/Referer 并可缓存预取）
-        "segment_cache_mb": 32,       # 分片内存缓存上限(MB)
+        "segment_cache_mb": 64,       # 分片内存缓存上限(MB)
         "segment_max_entry_mb": 6,    # 单分片超过该大小则不入内存缓存（仍可正常流式播放）
         "preload_segments": 2,        # 起播预取分片数
         "rolling_prefetch": 2,        # 播放中滚动预取的后续分片数
-        "prefetch_threads": 2,        # 预取并发线程数(1~6)：调大更激进，调小给正片让带宽
+        "prefetch_threads": 3,        # 预取并发线程数(1~6)：调大更激进，调小给正片让带宽
         "ijk_buffer_ms": 20000,       # IJK 点播缓冲(ms)
         "ijk_rw_timeout_ms": 10000,   # IJK 单次读超时(ms)，越小越早触发重连
         "exo_min_buffer_ms": 10000,   # Exo 起缓冲时长(ms)
-        "exo_max_buffer_ms": 60000,   # Exo 缓冲上限时长(ms)
+        "exo_max_buffer_ms": 120000,   # Exo 缓冲上限时长(ms)
         "exo_playback_ms": 1500,      # Exo 起播所需缓冲(ms)
         "exo_rebuffer_ms": 5000,      # Exo 卡顿恢复后所需缓冲(ms)
         "exo_buffer_mb": 32,          # Exo 内存缓冲上限(MB)
