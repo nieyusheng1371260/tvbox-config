@@ -2023,7 +2023,7 @@ def make_config(psites, raw, include_spider=False, ad_domains=None, ad_rules=Non
         "exo_max_buffer_ms": 120000,   # Exo 缓冲上限时长(ms)
         "exo_playback_ms": 1500,      # Exo 起播所需缓冲(ms)
         "exo_rebuffer_ms": 5000,      # Exo 卡顿恢复后所需缓冲(ms)
-        "exo_buffer_mb": 32,          # Exo 内存缓冲上限(MB)
+        "exo_buffer_mb": 64,          # Exo 内存缓冲上限(MB)
         "exo_back_buffer_ms": 30000,  # Exo 回退缓冲(ms)，拖动回看不重新下载
     })
     # >>> nys-modify-begin
