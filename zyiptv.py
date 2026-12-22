@@ -85,7 +85,7 @@ STABILITY_RETAIN_RATIO = 1.0
 
 # [调整] 同频道内平均延迟高于「本频道最优源」该倍数 + 毫秒余量的慢源，去重时剔除（倍数设 0 表示不启用）
 
-LATENCY_SLOW_FACTOR = 1.5
+LATENCY_SLOW_FACTOR = 1.05
 
 LATENCY_SLOW_MARGIN_MS = 300.0
 
