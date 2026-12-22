@@ -6,6 +6,8 @@ https://raw.githubusercontent.com/Jasonjie1991/IPTV/main/iptv.m3u
 https://raw.githubusercontent.com/yanghanhanyingshi/iptv/main/live.m3u
 https://iptv-org.github.io/iptv/index.m3u
 https://iptv-org.github.io/iptv/countries/cn.m3u
+https://github.com/akiralereal/iptv/blob/main/IPTV.m3u
+https://github.com/akiralereal/iptv/blob/main/IPTV-overseas.m3u
 # 日本台（NHK 综合/World、NTV、朝日、TBS…红白歌会就在 NHK G）
 https://raw.githubusercontent.com/wanghailing0119/IPTV-JAPAN-M3U/main/JP.m3u
 https://ds65.tv1288.xyz
