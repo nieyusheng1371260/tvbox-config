@@ -10,8 +10,8 @@ https://github.com/akiralereal/iptv/blob/main/IPTV.m3u
 https://github.com/akiralereal/iptv/blob/main/IPTV-overseas.m3u
 # 日本台（NHK 综合/World、NTV、朝日、TBS…红白歌会就在 NHK G）
 https://raw.githubusercontent.com/wanghailing0119/IPTV-JAPAN-M3U/main/JP.m3u
-https://github.com/nieyusheng1371260/tvbox-config/blob/main/全国广电直播接口.txt
-https://github.com/nieyusheng1371260/tvbox-config/blob/main/0924.m3u
+https://raw.githubusercontent.com/nieyusheng1371260/tvbox-config/main/全国广电直播接口.txt
+https://raw.githubusercontent.com/nieyusheng1371260/tvbox-config/main/0924.m3u
 https://ds65.0198.ccwu.cc
 https://ds65.tv1288.xyz
 https://live.zhi35.com/iptv.m3u
