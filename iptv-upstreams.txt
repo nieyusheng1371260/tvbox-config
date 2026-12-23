@@ -6,8 +6,8 @@ https://raw.githubusercontent.com/Jasonjie1991/IPTV/main/iptv.m3u
 https://raw.githubusercontent.com/yanghanhanyingshi/iptv/main/live.m3u
 https://iptv-org.github.io/iptv/index.m3u
 https://iptv-org.github.io/iptv/countries/cn.m3u
-https://github.com/akiralereal/iptv/blob/main/IPTV.m3u
-https://github.com/akiralereal/iptv/blob/main/IPTV-overseas.m3u
+https://raw.githubusercontent.com/akiralereal/iptv/main/IPTV.m3u
+https://raw.githubusercontent.com/akiralereal/iptv/main/IPTV-overseas.m3u
 # 日本台（NHK 综合/World、NTV、朝日、TBS…红白歌会就在 NHK G）
 https://raw.githubusercontent.com/wanghailing0119/IPTV-JAPAN-M3U/main/JP.m3u
 https://raw.githubusercontent.com/nieyusheng1371260/tvbox-config/main/全国广电直播接口.txt
@@ -163,7 +163,7 @@ http://47.96.82.41:5188/api.json
 https://qist.wyfc.qzz.io/jsm.json
 https://codeberg.org/wei88976862/tvbox001/raw/branch/main/fty.json
 https://pastebin.com/raw/sbPpDm9G
-https://github.com/bizhangjie/CatVodSpider/blob/main/json/index18.json
+https://raw.githubusercontent.com/bizhangjie/CatVodSpider/main/json/index18.json
 https://15318.kstore.space/easytv.jpg
 https://gh-proxy.com/https://raw.githubusercontent.com/EasyXC/EasyTVbox/main/easytv.jpg
 http://www.饭太硬.cc/tv
@@ -445,7 +445,7 @@ https://2.nxog.eu.org/tvbox/cache/21.html
 https://raw.githubusercontent.com/yw88075/tvbox/main/dr/js.json
 https://raw.githubusercontent.com/zheng197600/tvbox/main/0820.json
 https://raw.githubusercontent.com/xmbjm/svip/refs/heads/main/svip.json
-https://github.com/PizazzGY/TVBox/blob/main/api.json
+https://raw.githubusercontent.com/PizazzGY/TVBox/main/api.json
 https://play.iptv365.org/PG/api.json
 https://raw.githubusercontent.com/leevi0709/one/main/jsm.json
 https://play.iptv365.org/OK/api.json
