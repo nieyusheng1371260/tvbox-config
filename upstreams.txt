@@ -188,7 +188,7 @@ http://47.96.82.41:5188/api.json
 https://qist.wyfc.qzz.io/jsm.json
 https://codeberg.org/wei88976862/tvbox001/raw/branch/main/fty.json
 https://pastebin.com/raw/sbPpDm9G
-https://raw.githubusercontent.com/bizhangjie/CatVodSpider/blob/main/json/index18.json
+https://raw.githubusercontent.com/bizhangjie/CatVodSpider/main/json/index18.json
 https://15318.kstore.space/easytv.jpg
 https://gh-proxy.com/https://raw.githubusercontent.com/EasyXC/EasyTVbox/main/easytv.jpg
 http://www.饭太硬.cc/tv
