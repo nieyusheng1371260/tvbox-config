@@ -3,6 +3,12 @@
 https://raw.githubusercontent.com/qiuzhu682003/tvbox/main/tvbox.json
 https://raw.githubusercontent.com/Inliang/tvbox/main/zijian.json
 https://raw.githubusercontent.com/jovian-zhibai/tvbox-sync-config/main/output/%E5%8D%95%E4%BB%93%E8%81%9A%E5%90%88.json
+https://raw.githubusercontent.com/25175/tvyuan/master/tvbox.json
+https://gitee.com/onm-hundred-and-eleven/tvyuan/raw/main/tvbox.json
+https://raw.githubusercontent.com/25175/tvyuan/master/tvbox_full.json
+https://gitee.com/onm-hundred-and-eleven/tvyuan/raw/main/tvbox_full.json
+https://gitee.com/onm-hundred-and-eleven/tvyuan/raw/main/tvbox_multi.json
+ttps://raw.githubusercontent.com/25175/tvyuan/master/tvbox_multi.json
 http://fish.y456y.com
 https://gh-proxy.com/raw.githubusercontent.com/yoursmile66/TVBox/refs/heads/main/XC.json
 http://www.饭太硬.net/tv
